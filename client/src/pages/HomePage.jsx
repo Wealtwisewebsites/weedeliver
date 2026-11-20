@@ -429,7 +429,7 @@ export default function HomePage() {
         </div>
         <div className="border-t border-white/10">
           <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-500">
-            <p>&copy; 2026 WeeDeliver. All rights reserved.</p>
+            <p>&copy; 2026 WeeDeliver. All rights reserved. · Website by <a href="https://www.wealthwisemedia.com" target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>WealthWise Media</a></p>
             <p className="flex items-center gap-1.5"><LeafIcon className="w-3.5 h-3.5 text-green-500" /> For adults 18+ only. Consume responsibly.</p>
           </div>
           <div className="max-w-7xl mx-auto px-4 pb-5 text-center text-[11px] text-gray-500">Built by <span className="font-semibold text-gray-400">Wealthwise Media</span></div>
