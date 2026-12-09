@@ -30,9 +30,3 @@ services:
         sync: false
       - key: STITCH_WEBHOOK_SECRET
         sync: false
-      - key: STITCH_BENEFICIARY_NAME
-        sync: false
-      - key: STITCH_BENEFICIARY_BANK_ID
-        sync: false
-      - key: STITCH_BENEFICIARY_ACCOUNT_NUMBER
-        sync: false

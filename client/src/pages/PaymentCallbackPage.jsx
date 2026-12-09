@@ -14,8 +14,10 @@ export default function PaymentCallbackPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const provider = params.get("provider");
-    const paymentId = params.get("paymentId");
+    // Stitch Express returns to a bare address with `reference` (our payment id) and `payment_id`.
+    const reference = params.get("reference");
+    const provider = params.get("provider") || (reference ? "stitch" : null);
+    const paymentId = params.get("paymentId") || reference;
     const payStatus = params.get("status");
 
     // Stitch reports "closed" when the payer backs out of its checkout.

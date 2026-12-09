@@ -100,11 +100,12 @@ npm run dev
 
 ### Feature 3: South African Payment Integration
 
-#### 3A — Stitch (Card + Pay by Bank)
+#### 3A — Stitch Express (card, Apple Pay, Google Pay, Capitec Pay)
 - `GET /api/v1/payments/providers` → the online providers the server has credentials for; checkout only offers these
-- `POST /api/v1/payments/initiate` with `{ orderId, provider: "STITCH" }` → creates a Stitch payment request and returns its hosted `redirectUrl`
-- Stitch sends the payer back to `/payment/callback?provider=stitch&paymentId=…` → frontend calls `/verify/stitch`
-- Webhook: `POST /api/v1/payments/webhook/stitch` (Svix HMAC-SHA256, 5-minute replay window) — the source of truth; a completed payment is only accepted if the paid amount matches the order
+- `POST /api/v1/payments/initiate` with `{ orderId, provider: "STITCH" }` → creates a Stitch Express payment link (amount in cents) and returns it as `redirectUrl`; the server registers `<CLIENT_URL>/payment/callback` as a return address with Stitch on first use
+- Stitch sends the payer back to `/payment/callback?reference=<paymentId>&payment_id=…` → frontend calls `/verify/stitch`
+- Webhook: `POST /api/v1/payments/webhook/stitch` (Svix HMAC-SHA256, 5-minute replay window) — the source of truth; a payment is only accepted if the link carries our reference and the paid amount matches the order
+- `test-` client IDs are Stitch's test mode; swap in the live pair once Stitch approves the integration
 - Client code lives in `server/src/services/stitch.ts` (unit tests: `npm test` in `server/`)
 
 #### 3B — iKhokha (Card + EFT)
@@ -192,10 +193,8 @@ All routes prefixed with `/api/v1/`.
 | DATABASE_URL | PostgreSQL connection string |
 | JWT_SECRET | JWT signing secret |
 | JWT_REFRESH_SECRET | Refresh token secret |
-| STITCH_CLIENT_ID / STITCH_CLIENT_SECRET | Stitch API client credentials (stitch.money) |
+| STITCH_CLIENT_ID / STITCH_CLIENT_SECRET | Stitch Express API credentials (Developer settings) |
 | STITCH_WEBHOOK_SECRET | `whsec_…` signing secret for `/payments/webhook/stitch` |
-| STITCH_BENEFICIARY_NAME / _BANK_ID / _ACCOUNT_NUMBER | Bank account Stitch pays into |
-| STITCH_PAYMENT_METHODS | Optional, default `card,eft` |
 | SNAPSCAN_API_KEY | SnapScan merchant key |
 | ENCRYPTION_KEY | 32-char AES-256 key for banking encryption |
 | SENDGRID_API_KEY | For payout email notifications |
@@ -204,5 +203,5 @@ All routes prefixed with `/api/v1/`.
 ## Tech Stack
 - **Frontend**: React 18, Vite, Tailwind CSS, Lucide Icons, Recharts
 - **Backend**: Express, Prisma ORM, PostgreSQL, Socket.io, JWT, Zod
-- **Payments**: Stitch (card + Pay by Bank), iKhokha (card + EFT), SnapScan (QR), manual EFT payouts
+- **Payments**: Stitch Express (card, Apple Pay, Google Pay, Capitec Pay), iKhokha (card + EFT), SnapScan (QR), manual EFT payouts
 - **Security**: AES-256 banking encryption, HMAC webhook verification, JWT refresh tokens

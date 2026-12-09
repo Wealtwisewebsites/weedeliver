@@ -1,56 +1,57 @@
 import crypto from "crypto";
 
-// ─── Stitch (stitch.money) payment requests ───
-// Docs: https://docs.stitch.money — OAuth client-credentials token, then a GraphQL
-// `clientPaymentInitiationRequestCreate` that returns a hosted payment page URL (card and/or
-// Pay by Bank). Webhooks are delivered by Svix and are the source of truth for payment status.
+// ─── Stitch Express (express.stitch.money) payment links ───
+// REST API: POST /api/v1/token for a bearer token, POST /api/v1/payment-links to create a hosted
+// payment link (amount in cents), GET /api/v1/payment-links/:id for its status. The customer is sent
+// to the link with ?redirect_url=<a registered return address>; Stitch sends them back with
+// `reference` (our merchantReference) and `payment_id`. A Svix-signed `payment.paid` webhook is the
+// source of truth. Credentials starting with "test-" are test mode; payouts go to the bank account
+// set up in the Stitch Express dashboard, so no bank details are sent here.
 
-const TOKEN_URL = "https://secure.stitch.money/connect/token";
-const GRAPHQL_URL = "https://api.stitch.money/graphql";
+const BASE_URL = "https://express.stitch.money";
 const TOKEN_SCOPE = "client_paymentrequest";
+const TOKEN_FALLBACK_LIFETIME_MS = 15 * 60 * 1000;
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
+const HTTP_TIMEOUT_MS = 10_000;
 const WEBHOOK_TOLERANCE_SECONDS = 5 * 60;
 /** A real Svix signing key is 24+ random bytes; anything shorter is a misconfiguration. */
 const MIN_WEBHOOK_KEY_BYTES = 16;
-const HTTP_TIMEOUT_MS = 10_000;
 const AMOUNT_TOLERANCE_RANDS = 0.005;
-const DEFAULT_PAYMENT_METHODS: readonly StitchPaymentMethod[] = ["card", "eft"];
+const PAYER_NAME_MIN = 3;
+const PAYER_NAME_MAX = 40;
+const FALLBACK_PAYER_NAME = "WeeDeliver customer";
 
-export type StitchPaymentMethod = "card" | "eft";
 export type StitchPaymentStatus = "COMPLETED" | "CANCELLED" | "EXPIRED" | "PENDING" | "UNKNOWN";
 
 export interface StitchConfig {
   clientId: string;
   clientSecret: string;
   webhookSecret: string;
-  beneficiaryName: string;
-  beneficiaryBankId: string;
-  beneficiaryAccountNumber: string;
-  paymentMethods: StitchPaymentMethod[];
 }
 
-export interface StitchPaymentRequestInput {
+export interface StitchPaymentLinkInput {
   amountRands: number;
-  externalReference: string;
-  payerReference: string;
-  beneficiaryReference: string;
-  payer: { id: string; email?: string };
-  expireAt: Date;
+  /** Our payment id: 1–50 letters, digits, spaces or hyphens (a UUID fits). */
+  merchantReference: string;
+  payerName: string;
+  payerEmail?: string;
+  expiresAt: Date;
 }
 
-export interface StitchPaymentRequest {
+export interface StitchPaymentLink {
   id: string;
-  url: string;
+  link: string;
 }
 
 export interface StitchPaymentResult {
   status: StitchPaymentStatus;
-  amount: number | null;
+  amountRands: number | null;
+  merchantReference: string | null;
 }
 
 export interface StitchWebhookEvent extends StitchPaymentResult {
-  id: string;
-  externalReference: string | null;
+  linkId: string | null;
+  paymentId: string | null;
 }
 
 export interface StitchWebhookHeaders {
@@ -63,55 +64,55 @@ type Env = Record<string, string | undefined>;
 
 export function readStitchConfig(env: Env = process.env): StitchConfig {
   const value = (key: string) => (env[key] || "").trim();
-  const methods = value("STITCH_PAYMENT_METHODS")
-    .split(",")
-    .map(m => m.trim().toLowerCase())
-    .filter((m): m is StitchPaymentMethod => m === "card" || m === "eft");
   return {
     clientId: value("STITCH_CLIENT_ID"),
     clientSecret: value("STITCH_CLIENT_SECRET"),
     webhookSecret: value("STITCH_WEBHOOK_SECRET"),
-    beneficiaryName: value("STITCH_BENEFICIARY_NAME"),
-    beneficiaryBankId: value("STITCH_BENEFICIARY_BANK_ID"),
-    beneficiaryAccountNumber: value("STITCH_BENEFICIARY_ACCOUNT_NUMBER"),
-    paymentMethods: methods.length > 0 ? methods : [...DEFAULT_PAYMENT_METHODS],
   };
 }
 
 /**
- * True when Stitch can take payments end to end: credentials, the account that receives funds,
- * and the webhook secret — without it a payer who closes the tab would be charged but never confirmed.
+ * True when Stitch can take payments end to end: API credentials plus the webhook secret —
+ * without it a payer who closes the tab would be charged but never confirmed.
  */
 export function isStitchConfigured(config: StitchConfig): boolean {
-  return Boolean(
-    config.clientId && config.clientSecret && config.webhookSecret &&
-    config.beneficiaryName && config.beneficiaryBankId && config.beneficiaryAccountNumber,
-  );
+  return Boolean(config.clientId && config.clientSecret && config.webhookSecret);
 }
 
-/** Stitch amounts are decimal rands (`{ quantity, currency: "ZAR" }`), rounded to cents. */
-export function toStitchAmount(rands: number): number {
-  return Math.round(rands * 100) / 100;
+export function isStitchTestMode(config: StitchConfig): boolean {
+  return config.clientId.startsWith("test-");
+}
+
+export function toCents(rands: number): number {
+  return Math.round(rands * 100);
 }
 
 export function amountsMatch(a: number, b: number): boolean {
   return Math.abs(a - b) < AMOUNT_TOLERANCE_RANDS;
 }
 
-export function stitchStatusFromTypename(typename: string | undefined): StitchPaymentStatus {
-  switch (typename) {
-    case "PaymentInitiationRequestCompleted": return "COMPLETED";
-    case "PaymentInitiationRequestCancelled": return "CANCELLED";
-    case "PaymentInitiationRequestExpired": return "EXPIRED";
-    case "PaymentInitiationRequestPending": return "PENDING";
+export function stitchStatusFromLinkStatus(status: string | undefined): StitchPaymentStatus {
+  switch (status) {
+    case "PAID":
+    case "SETTLED": return "COMPLETED";
+    case "CANCELLED": return "CANCELLED";
+    case "EXPIRED": return "EXPIRED";
+    case "PENDING": return "PENDING";
     default: return "UNKNOWN";
   }
 }
 
-/** Stitch sends the payer back to `redirect_uri` (an allow-listed URL) with id/status appended. */
-export function buildStitchRedirectUrl(paymentUrl: string, redirectUri: string): string {
-  const url = new URL(paymentUrl);
-  url.searchParams.set("redirect_uri", redirectUri);
+/** Stitch Express requires a payer name of 3 to 40 characters. */
+export function stitchPayerName(firstName: string, lastName: string): string {
+  const name = `${firstName} ${lastName}`.replace(/\s+/g, " ").trim();
+  if (name.length < PAYER_NAME_MIN) return FALLBACK_PAYER_NAME;
+  return name.slice(0, PAYER_NAME_MAX).trim();
+}
+
+/** The customer returns to `redirectUrl` (which must be registered with Stitch, without a query string). */
+export function buildStitchRedirectUrl(paymentLink: string, redirectUrl: string): string {
+  const url = new URL(paymentLink);
+  url.searchParams.set("redirect_url", redirectUrl);
   return url.toString();
 }
 
@@ -147,173 +148,151 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** Stitch money values arrive as `{ quantity, currency }`; only rand amounts are accepted. */
-function parseMoney(value: unknown): number | null {
-  if (!isRecord(value)) return null;
-  if (value.currency !== undefined && value.currency !== "ZAR") return null;
-  const quantity = Number(value.quantity);
-  return Number.isFinite(quantity) ? quantity : null;
+function text(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
 }
 
-/** Depth-first search for the PaymentInitiationRequest node, wherever Stitch nests it. */
-function findPaymentRequestNode(value: unknown, depth = 0): Record<string, unknown> | null {
-  if (!isRecord(value) || depth > 6) return null;
-  if (value.__typename === "PaymentInitiationRequest" && typeof value.id === "string") return value;
-  for (const child of Object.values(value)) {
-    const found = findPaymentRequestNode(child, depth + 1);
-    if (found) return found;
-  }
-  return null;
+function centsToRands(value: unknown): number | null {
+  const cents = Number(value);
+  return value !== null && value !== undefined && Number.isFinite(cents) ? cents / 100 : null;
 }
 
-/** Extract the payment request from a `payment` webhook; null for any other payload. */
+/** Extract a `payment.paid` event (flat, or wrapped in `data`); null when it names no link or reference. */
 export function parseStitchWebhook(body: unknown): StitchWebhookEvent | null {
-  const node = findPaymentRequestNode(body);
-  if (!node) return null;
-  const state = isRecord(node.state) ? node.state : {};
+  if (!isRecord(body)) return null;
+  const event = body.status === undefined && isRecord(body.data) ? body.data : body;
+  const linkId = text(event.linkId);
+  const merchantReference = text(event.merchantReference);
+  if (!linkId && !merchantReference) return null;
   return {
-    id: node.id as string,
-    externalReference: typeof node.externalReference === "string" ? node.externalReference : null,
-    status: stitchStatusFromTypename(typeof state.__typename === "string" ? state.__typename : undefined),
-    amount: parseMoney(node.amount) ?? parseMoney(state.amount),
+    linkId,
+    paymentId: text(event.id),
+    merchantReference,
+    status: stitchStatusFromLinkStatus(text(event.status) ?? undefined),
+    amountRands: centsToRands(event.amount),
   };
 }
 
-/**
- * Stitch documents `paymentMethods` only as an inline literal, so it is written into the
- * mutation from the whitelisted method names rather than passed as a variable.
- */
-function createPaymentRequestMutation(methods: readonly StitchPaymentMethod[]): string {
-  const paymentMethods = methods.map(m => `${m}: { enabled: true }`).join(", ");
-  return `
-mutation CreatePaymentRequest(
-  $amount: MoneyInput!,
-  $externalReference: String,
-  $payerReference: String!,
-  $beneficiaryReference: String!,
-  $beneficiaryName: String!,
-  $beneficiaryBankId: BankBeneficiaryBankId!,
-  $beneficiaryAccountNumber: String!,
-  $expireAt: Date,
-  $payerInformation: PayerInformationInput
-) {
-  clientPaymentInitiationRequestCreate(input: {
-    amount: $amount,
-    externalReference: $externalReference,
-    payerReference: $payerReference,
-    beneficiaryReference: $beneficiaryReference,
-    beneficiary: { bankAccount: { name: $beneficiaryName, bankId: $beneficiaryBankId, accountNumber: $beneficiaryAccountNumber } },
-    expireAt: $expireAt,
-    payerInformation: $payerInformation,
-    paymentMethods: { ${paymentMethods} }
-  }) {
-    paymentInitiationRequest { id url }
-  }
-}`;
-}
-
-const GET_PAYMENT_REQUEST = `
-query GetPaymentRequest($id: ID!) {
-  node(id: $id) {
-    ... on PaymentInitiationRequest {
-      id
-      state {
-        __typename
-        ... on PaymentInitiationRequestCompleted { date amount }
-      }
+/** Stitch Express errors arrive as `{ generalErrors: [...], fieldErrors: { field: [...] } }`. */
+function describeErrors(body: unknown): string {
+  if (!isRecord(body)) return "";
+  const words: string[] = [];
+  for (const e of Array.isArray(body.generalErrors) ? body.generalErrors : []) if (text(e)) words.push(e as string);
+  if (isRecord(body.fieldErrors)) {
+    for (const [field, errors] of Object.entries(body.fieldErrors)) {
+      for (const e of Array.isArray(errors) ? errors : []) if (text(e)) words.push(`${field}: ${e}`);
     }
   }
-}`;
-
-export interface StitchClient {
-  createPaymentRequest(input: StitchPaymentRequestInput): Promise<StitchPaymentRequest>;
-  getPaymentRequest(id: string): Promise<StitchPaymentResult>;
+  if (words.length === 0 && text(body.message)) words.push(body.message as string);
+  return words.join("; ");
 }
 
-/** API client with its own cached client token (Stitch asks callers not to mint one per request). */
+/** Token lifetime from the JWT's `exp` claim, falling back to 15 minutes. */
+function tokenExpiry(token: string): number {
+  const payload = token.split(".")[1];
+  try {
+    const claims: unknown = JSON.parse(Buffer.from(payload ?? "", "base64url").toString("utf8"));
+    if (isRecord(claims) && typeof claims.exp === "number" && claims.exp * 1000 > Date.now()) return claims.exp * 1000;
+  } catch { /* not a JWT — use the fallback */ }
+  return Date.now() + TOKEN_FALLBACK_LIFETIME_MS;
+}
+
+export interface StitchClient {
+  createPaymentLink(input: StitchPaymentLinkInput): Promise<StitchPaymentLink>;
+  getPaymentLink(id: string): Promise<StitchPaymentResult>;
+  registerRedirectUrl(url: string): Promise<void>;
+}
+
+/** Stitch Express API client with its own cached bearer token. */
 export function createStitchClient(config: StitchConfig, fetchImpl: typeof fetch = fetch): StitchClient {
   let token: { value: string; expiresAt: number } | null = null;
   let tokenInFlight: Promise<string> | null = null;
 
-  function getToken(): Promise<string> {
-    if (token && Date.now() < token.expiresAt - TOKEN_REFRESH_MARGIN_MS) return Promise.resolve(token.value);
+  async function fetchToken(): Promise<string> {
+    const res = await fetchImpl(`${BASE_URL}/api/v1/token`, {
+      method: "POST",
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ clientId: config.clientId, clientSecret: config.clientSecret, scope: TOKEN_SCOPE }),
+    });
+    const body: unknown = await res.json().catch(() => ({}));
+    const value = isRecord(body) && isRecord(body.data) ? text(body.data.accessToken) : null;
+    if (!res.ok || !value) {
+      const why = describeErrors(body);
+      throw new Error(`Stitch Express refused the client ID and secret (HTTP ${res.status})${why ? `: ${why}` : ""}`);
+    }
+    token = { value, expiresAt: tokenExpiry(value) };
+    return value;
+  }
+
+  function getToken(renew: boolean): Promise<string> {
+    if (!renew && token && Date.now() < token.expiresAt - TOKEN_REFRESH_MARGIN_MS) return Promise.resolve(token.value);
+    if (renew) token = null;
     // Concurrent callers (webhook + return-page verify) share one token request.
     tokenInFlight ??= fetchToken().finally(() => { tokenInFlight = null; });
     return tokenInFlight;
   }
 
-  async function fetchToken(): Promise<string> {
-    const res = await fetchImpl(TOKEN_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "client_credentials",
-        client_id: config.clientId,
-        client_secret: config.clientSecret,
-        scope: TOKEN_SCOPE,
-        audience: TOKEN_URL,
-      }).toString(),
-    });
-    const data: unknown = await res.json().catch(() => ({}));
-    if (!res.ok || !isRecord(data) || typeof data.access_token !== "string") {
-      throw new Error(`Stitch token request failed (HTTP ${res.status})`);
-    }
-    const lifetimeSeconds = Number(data.expires_in) || 3600;
-    token = { value: data.access_token, expiresAt: Date.now() + lifetimeSeconds * 1000 };
-    return token.value;
+  async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
+    const send = async (bearer: string) => {
+      const res = await fetchImpl(`${BASE_URL}${path}`, {
+        method,
+        signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          Accept: "application/json",
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: res.status, body: (await res.json().catch(() => ({}))) as unknown };
+    };
+    const first = await send(await getToken(false));
+    // The token ran out between asking and using it: ask once more.
+    return first.status === 401 ? send(await getToken(true)) : first;
   }
 
-  async function graphql(query: string, variables: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const res = await fetchImpl(GRAPHQL_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${await getToken()}` },
-      body: JSON.stringify({ query, variables }),
-    });
-    // A revoked or expired token: forget it so the next call fetches a fresh one.
-    if (res.status === 401) token = null;
-    const body: unknown = await res.json().catch(() => ({}));
-    const errors = isRecord(body) && Array.isArray(body.errors) ? body.errors : [];
-    if (errors.length > 0) {
-      const message = errors.map(e => (isRecord(e) && typeof e.message === "string" ? e.message : "unknown error")).join("; ");
-      throw new Error(`Stitch API error: ${message}`);
+  function paymentRecord(reply: { status: number; body: unknown }, what: string): Record<string, unknown> {
+    const record = isRecord(reply.body) && isRecord(reply.body.data) && isRecord(reply.body.data.payment)
+      ? reply.body.data.payment : null;
+    if (reply.status < 200 || reply.status >= 300 || !record) {
+      const why = describeErrors(reply.body);
+      throw new Error(`Stitch Express could not ${what} (HTTP ${reply.status})${why ? `: ${why}` : ""}`);
     }
-    if (!res.ok || !isRecord(body) || !isRecord(body.data)) {
-      throw new Error(`Stitch API request failed (HTTP ${res.status})`);
-    }
-    return body.data;
+    return record;
   }
 
   return {
-    async createPaymentRequest(input) {
-      const data = await graphql(createPaymentRequestMutation(config.paymentMethods), {
-        amount: { quantity: toStitchAmount(input.amountRands), currency: "ZAR" },
-        externalReference: input.externalReference,
-        payerReference: input.payerReference,
-        beneficiaryReference: input.beneficiaryReference,
-        beneficiaryName: config.beneficiaryName,
-        beneficiaryBankId: config.beneficiaryBankId,
-        beneficiaryAccountNumber: config.beneficiaryAccountNumber,
-        expireAt: input.expireAt.toISOString(),
-        payerInformation: { payerId: input.payer.id, ...(input.payer.email ? { email: input.payer.email } : {}) },
+    async createPaymentLink(input) {
+      const reply = await call("POST", "/api/v1/payment-links", {
+        amount: toCents(input.amountRands),
+        merchantReference: input.merchantReference,
+        payerName: input.payerName,
+        ...(input.payerEmail ? { payerEmailAddress: input.payerEmail } : {}),
+        expiresAt: input.expiresAt.toISOString(),
       });
-      const created = isRecord(data.clientPaymentInitiationRequestCreate) ? data.clientPaymentInitiationRequestCreate : {};
-      const request = isRecord(created.paymentInitiationRequest) ? created.paymentInitiationRequest : {};
-      if (typeof request.id !== "string" || typeof request.url !== "string") {
-        throw new Error("Stitch did not return a payment request URL");
-      }
-      return { id: request.id, url: request.url };
+      const record = paymentRecord(reply, "create the payment link");
+      const id = text(record.id);
+      const link = text(record.link);
+      if (!id || !link) throw new Error("Stitch Express did not return a payment link");
+      return { id, link };
     },
 
-    async getPaymentRequest(id) {
-      const data = await graphql(GET_PAYMENT_REQUEST, { id });
-      const node = isRecord(data.node) ? data.node : {};
-      const state = isRecord(node.state) ? node.state : {};
+    async getPaymentLink(id) {
+      const record = paymentRecord(await call("GET", `/api/v1/payment-links/${encodeURIComponent(id)}`), "read the payment link");
       return {
-        status: stitchStatusFromTypename(typeof state.__typename === "string" ? state.__typename : undefined),
-        amount: parseMoney(state.amount),
+        status: stitchStatusFromLinkStatus(text(record.status) ?? undefined),
+        amountRands: centsToRands(record.amount),
+        merchantReference: text(record.merchantReference),
       };
+    },
+
+    async registerRedirectUrl(url) {
+      const reply = await call("POST", "/api/v1/redirect-urls", { redirectUrl: url });
+      if (reply.status >= 200 && reply.status < 300) return;
+      const why = describeErrors(reply.body);
+      if (/already/i.test(why)) return;
+      throw new Error(`Stitch Express could not register the return address (HTTP ${reply.status})${why ? `: ${why}` : ""}`);
     },
   };
 }

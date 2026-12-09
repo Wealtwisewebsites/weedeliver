@@ -90,7 +90,7 @@ const STEPS = [
 const FEATURES = [
   { icon: ShieldCheck, title: "Verified dispensaries", body: "Every dispensary is vetted and approved before going live. You only ever shop from legitimate, licensed sources." },
   { icon: Clock, title: "Real-time delivery", body: "Watch your order move through every stage — confirmed, prepared, picked up, and on its way — with live driver tracking." },
-  { icon: Lock, title: "Secure payments", body: "Pay safely by card or instant EFT through Stitch. Every transaction is encrypted and signature-verified end to end." },
+  { icon: Lock, title: "Secure payments", body: "Pay safely by card, Apple Pay, Google Pay or Capitec Pay through Stitch. Every transaction is encrypted and signature-verified end to end." },
   { icon: Sparkles, title: "Discreet & compliant", body: "Built around South Africa's membership model, with private, unmarked delivery and strict 18+ age verification." },
 ];
 

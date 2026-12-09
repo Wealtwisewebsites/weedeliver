@@ -2,7 +2,7 @@ import { api } from "./api";
 
 /** Online payment providers the app knows how to present, keyed by the server's provider code. */
 export const PAYMENT_OPTIONS = {
-  STITCH: { label: "Stitch", title: "Card or Instant EFT", sub: "Stitch - Visa, Mastercard or pay straight from your bank", icon: "\u{1F4B3}" },
+  STITCH: { label: "Stitch", title: "Pay by card", sub: "Stitch - Visa, Mastercard, Apple Pay, Google Pay or Capitec Pay", icon: "\u{1F4B3}" },
   IKHOKHA: { label: "iKhokha", title: "Pay by Card / EFT", sub: "iKhokha - card or instant EFT", icon: "\u{1F4B3}" },
 };
 

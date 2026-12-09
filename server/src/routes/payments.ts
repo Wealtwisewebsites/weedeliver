@@ -3,8 +3,8 @@ import prisma from "../prisma.js";
 import { authenticate } from "../middleware/auth.js";
 import { z } from "zod";
 import {
-  readStitchConfig, isStitchConfigured, createStitchClient, buildStitchRedirectUrl,
-  verifyStitchWebhook, parseStitchWebhook, amountsMatch, type StitchPaymentStatus,
+  readStitchConfig, isStitchConfigured, isStitchTestMode, createStitchClient, buildStitchRedirectUrl,
+  verifyStitchWebhook, parseStitchWebhook, amountsMatch, stitchPayerName, type StitchPaymentResult,
 } from "../services/stitch.js";
 import crypto from "crypto";
 
@@ -18,13 +18,31 @@ const initiateSchema = z.object({
 const SNAPSCAN_KEY = process.env.SNAPSCAN_API_KEY || "";
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
-// ─── Stitch (stitch.money) ───
+// ─── Stitch Express (express.stitch.money) ───
 const STITCH = readStitchConfig();
 const stitch = createStitchClient(STITCH);
-/** Unpaid Stitch payment requests expire so a stale link can never be paid later. */
-const STITCH_REQUEST_TTL_MS = 60 * 60 * 1000;
-/** Shown on the payer's bank statement; Stitch keeps payer references short. */
-const STITCH_PAYER_REFERENCE = "WeeDeliver";
+/** Unpaid Stitch payment links expire so a stale link can never be paid later. */
+const STITCH_LINK_TTL_MS = 60 * 60 * 1000;
+if (isStitchConfigured(STITCH)) {
+  console.info(`[Stitch] Stitch Express configured in ${isStitchTestMode(STITCH) ? "TEST" : "LIVE"} mode`);
+}
+
+/**
+ * Stitch only sends payers back to a registered return address, so register ours (once per
+ * process) before the first payment. "Already registered" counts as success.
+ */
+const registeredReturnUrls = new Map<string, Promise<void>>();
+function ensureStitchReturnUrl(url: string): Promise<void> {
+  let pending = registeredReturnUrls.get(url);
+  if (!pending) {
+    pending = stitch.registerRedirectUrl(url).catch(err => {
+      registeredReturnUrls.delete(url);
+      console.error("[Stitch] could not register return address", url, err instanceof Error ? err.message : err);
+    });
+    registeredReturnUrls.set(url, pending);
+  }
+  return pending;
+}
 
 // ─── iKhokha (iK Pay API) ───
 // Docs: https://dev.ikhokha.com — auth is an IK-APPID header plus an IK-SIGN HMAC-SHA256
@@ -115,29 +133,30 @@ async function failPayment(paymentId: string, reason: string, providerRef?: stri
 type StitchOutcome = "confirmed" | "failed" | "pending" | "amount_mismatch";
 
 /**
- * Apply a Stitch payment-request status (read from the Stitch API) to our payment.
- * A completed payment is only accepted when Stitch reports a paid amount that matches what we charged.
+ * Apply a Stitch payment link's state (read from the Stitch API) to our payment. A completed payment
+ * is only accepted when the link carries our reference and a paid amount that matches what we charged.
  */
 async function applyStitchOutcome(
   payment: { id: string; amount: unknown },
-  stitchRequestId: string,
-  status: StitchPaymentStatus,
-  paidAmount: number | null,
+  linkId: string,
+  result: StitchPaymentResult,
   io?: any,
 ): Promise<StitchOutcome> {
+  const { status, amountRands, merchantReference } = result;
   if (status === "COMPLETED") {
-    if (paidAmount === null || !amountsMatch(paidAmount, Number(payment.amount))) {
-      console.error(`[Stitch] amount check failed on payment ${payment.id}: paid ${paidAmount ?? "unknown"}, expected ${Number(payment.amount)}`);
+    const referenceOk = merchantReference === null || merchantReference === payment.id;
+    if (!referenceOk || amountRands === null || !amountsMatch(amountRands, Number(payment.amount))) {
+      console.error(`[Stitch] check failed on payment ${payment.id}: reference ${merchantReference}, paid ${amountRands ?? "unknown"}, expected ${Number(payment.amount)}`);
       return "amount_mismatch";
     }
-    await confirmPayment(payment.id, stitchRequestId, io);
+    await confirmPayment(payment.id, linkId, io);
     return "confirmed";
   }
   if (status === "CANCELLED" || status === "EXPIRED") {
-    await failPayment(payment.id, `Stitch ${status.toLowerCase()}`, stitchRequestId);
+    await failPayment(payment.id, `Stitch ${status.toLowerCase()}`, linkId);
     return "failed";
   }
-  if (status === "UNKNOWN") console.warn(`[Stitch] unrecognised payment request state for payment ${payment.id}`);
+  if (status === "UNKNOWN") console.warn(`[Stitch] unrecognised payment link state for payment ${payment.id}`);
   return "pending";
 }
 
@@ -185,8 +204,8 @@ router.post("/initiate", authenticate, async (req: Request, res: Response) => {
       // "abandoned" attempt may in fact have been paid — credit it instead of charging again.
       if (existingPayment.provider === "STITCH" && existingPayment.providerRef && isStitchConfigured(STITCH)) {
         try {
-          const previous = await stitch.getPaymentRequest(existingPayment.providerRef);
-          const outcome = await applyStitchOutcome(existingPayment, existingPayment.providerRef, previous.status, previous.amount, req.app.get("io"));
+          const previous = await stitch.getPaymentLink(existingPayment.providerRef);
+          const outcome = await applyStitchOutcome(existingPayment, existingPayment.providerRef, previous, req.app.get("io"));
           if (outcome === "confirmed") return res.status(409).json({ error: "This order has already been paid." });
         } catch (err) {
           console.error("[Stitch] could not check the previous payment request", err instanceof Error ? err.message : err);
@@ -265,21 +284,22 @@ router.post("/initiate", authenticate, async (req: Request, res: Response) => {
       } catch { checkoutData.error = "Payment provider temporarily unavailable"; }
     } else if (provider === "STITCH") {
       try {
-        const request = await stitch.createPaymentRequest({
+        // Stitch compares the return address without its query string and sends the payer back with
+        // `reference` (our payment id) and `payment_id`, so the address itself carries no query.
+        const returnUrl = `${clientUrl}/payment/callback`;
+        await ensureStitchReturnUrl(returnUrl);
+        const created = await stitch.createPaymentLink({
           amountRands,
-          externalReference: payment.id,
-          payerReference: STITCH_PAYER_REFERENCE,
-          beneficiaryReference: `WD-${orderId.slice(0, 8).toUpperCase()}`,
-          payer: { id: req.user!.id, email: req.user!.email },
-          expireAt: new Date(Date.now() + STITCH_REQUEST_TTL_MS),
+          merchantReference: payment.id,
+          payerName: stitchPayerName(req.user!.firstName, req.user!.lastName),
+          payerEmail: req.user!.email,
+          expiresAt: new Date(Date.now() + STITCH_LINK_TTL_MS),
         });
-        await prisma.payment.update({ where: { id: payment.id }, data: { providerRef: request.id } });
-        // Stitch appends id, status and externalReference to this URL when it sends the payer back.
-        const callbackUrl = `${clientUrl}/payment/callback?provider=stitch&paymentId=${payment.id}`;
-        checkoutData.redirectUrl = buildStitchRedirectUrl(request.url, callbackUrl);
-        checkoutData.checkoutId = request.id;
+        await prisma.payment.update({ where: { id: payment.id }, data: { providerRef: created.id } });
+        checkoutData.redirectUrl = buildStitchRedirectUrl(created.link, returnUrl);
+        checkoutData.checkoutId = created.id;
       } catch (err) {
-        console.error("[Stitch] payment request failed", err instanceof Error ? err.message : err);
+        console.error("[Stitch] payment link failed", err instanceof Error ? err.message : err);
         checkoutData.error = "Payment provider temporarily unavailable";
       }
 
@@ -317,8 +337,8 @@ router.post("/verify/stitch", authenticate, async (req: Request, res: Response) 
       return res.status(400).json({ error: payment.status === "FAILED" ? "Payment failed" : "No Stitch payment request found" });
     }
 
-    const result = await stitch.getPaymentRequest(payment.providerRef);
-    const outcome = await applyStitchOutcome(payment, payment.providerRef, result.status, result.amount, req.app.get("io"));
+    const result = await stitch.getPaymentLink(payment.providerRef);
+    const outcome = await applyStitchOutcome(payment, payment.providerRef, result, req.app.get("io"));
     if (outcome === "confirmed") {
       const confirmed = await prisma.payment.findUnique({ where: { id: payment.id } });
       return res.json({ success: true, payment: confirmed });
@@ -448,31 +468,39 @@ router.post("/webhook/stitch", async (req: Request & { rawBody?: string }, res: 
     }
 
     const event = parseStitchWebhook(req.body);
-    // Not a payment-request event (e.g. payment.confirmation) — acknowledge so it is not retried,
-    // but log it: if Stitch's payload shape differs from the docs, this is where it would show.
+    // Not a payment-link event — acknowledge so it is not retried, but log it: if Stitch's payload
+    // shape differs from what we expect, this is where it would show.
     if (!event) {
-      console.warn("[Stitch] webhook without a payment request node — ignored");
+      console.warn("[Stitch] webhook without a payment link or reference — ignored");
       return res.json({ received: true });
     }
 
     const payment = await prisma.payment.findFirst({
       where: {
         provider: "STITCH",
-        OR: [{ providerRef: event.id }, ...(event.externalReference ? [{ id: event.externalReference }] : [])],
+        OR: [
+          ...(event.linkId ? [{ providerRef: event.linkId }] : []),
+          ...(event.merchantReference ? [{ id: event.merchantReference }] : []),
+        ],
       },
     });
-    // Matched on our own payment id (externalReference) too, so a payer who completes an older,
+    // Matched on our own payment id (merchantReference) too, so a payer who completes an older,
     // superseded tab is still credited.
     if (!payment) {
-      console.warn(`[Stitch] webhook for unknown payment request ${event.id}`);
+      console.warn(`[Stitch] webhook for unknown payment link ${event.linkId ?? event.merchantReference}`);
       return res.json({ received: true });
     }
     if (payment.status === "SUCCESSFUL") return res.json({ received: true });
 
-    // Treat the webhook as a trigger: read the state and the actual paid amount from the Stitch API
-    // rather than trusting the payload (its amount is the requested amount, not what was paid).
-    const result = await stitch.getPaymentRequest(event.id);
-    await applyStitchOutcome(payment, event.id, result.status, result.amount, req.app.get("io"));
+    // Treat the webhook as a trigger: read the link's state and paid amount from the Stitch API
+    // rather than trusting the payload.
+    const linkId = event.linkId ?? payment.providerRef;
+    if (!linkId) {
+      console.warn(`[Stitch] webhook for payment ${payment.id} without a link id — ignored`);
+      return res.json({ received: true });
+    }
+    const result = await stitch.getPaymentLink(linkId);
+    await applyStitchOutcome(payment, linkId, result, req.app.get("io"));
     res.json({ received: true });
   } catch (err: unknown) {
     // 500 so Svix retries — a dropped "completed" event would leave a paid order unconfirmed.
