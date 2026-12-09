@@ -4,6 +4,8 @@ import { formatZAR, timeAgo } from "../lib/formatters";
 import { api } from "../lib/api";
 import { StatusBadge } from "../components/StatusBadge";
 import { useUI } from "../context/UIContext";
+import SystemCheckCard from "../components/SystemCheckCard";
+import { useAutoRefresh } from "../lib/useAutoRefresh";
 
 export default function AdminDashboardPage() {
   const { notify } = useUI();
@@ -33,6 +35,7 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => { load(); }, []);
+  useAutoRefresh(load, 30000);
 
   const pendingDisps = dispensaries.filter(d => !d.isApproved);
 
@@ -106,6 +109,8 @@ export default function AdminDashboardPage() {
         </div>
         <button onClick={load} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 text-xs font-semibold hover:bg-gray-200"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</button>
       </div>
+
+      <SystemCheckCard />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
         {stats.map(s => (

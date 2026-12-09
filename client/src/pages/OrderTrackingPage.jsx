@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Truck, CheckCircle, Navigation, Bell, Star } from "lucide-react";
+import { ArrowLeft, Check, Truck, CheckCircle, Navigation, Bell, XCircle, Store } from "lucide-react";
 import { ORDER_FLOW, ORDER_FLOW_LABELS } from "../lib/constants";
 import { formatZAR, fmtDateTime, timeAgo } from "../lib/formatters";
 import { api } from "../lib/api";
@@ -8,6 +8,13 @@ import { fetchPaymentProviders } from "../lib/payments";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import { useUI } from "../context/UIContext";
+import { useAutoRefresh } from "../lib/useAutoRefresh";
+
+const TRACKING_REFRESH_MS = 10000;
+// Collection orders skip the driver steps.
+const PICKUP_FLOW = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "DELIVERED"];
+const PICKUP_LABELS = { ...ORDER_FLOW_LABELS, READY_FOR_PICKUP: "Ready to collect", DELIVERED: "Collected" };
+const FLOW_LABELS = { ...ORDER_FLOW_LABELS, PENDING: "Order placed", CONFIRMED: "Paid & confirmed", READY_FOR_PICKUP: "Ready, waiting for a driver", DRIVER_ASSIGNED: "Driver collecting", IN_TRANSIT: "On the way" };
 
 export default function OrderTrackingPage() {
   const nav = useNavigate();
@@ -18,34 +25,39 @@ export default function OrderTrackingPage() {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState(null);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [rating, setRating] = useState(0);
-  const [reviewText, setReviewText] = useState("");
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const [existingReview, setExistingReview] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  const fetchOrder = () => api("GET", `/orders/${orderId}`).then(res => {
+    if (res.ok && res.data) setOrder(res.data);
+    return res;
+  });
 
   useEffect(() => {
-    api("GET", `/orders/${orderId}`).then(res => {
-      if (res.ok && res.data) setOrder(res.data);
-      setLoading(false);
-    });
+    fetchOrder().then(() => setLoading(false));
   }, [orderId]);
+
+  // Live progress: keep checking until the order is finished.
+  const isFinished = order && ["DELIVERED", "CANCELLED"].includes(order.status);
+  useAutoRefresh(fetchOrder, TRACKING_REFRESH_MS, Boolean(order) && !isFinished);
 
   if (loading) return <div className="p-8 text-center text-gray-400">Loading...</div>;
   if (!order) return <div className="p-8 text-center">Order not found</div>;
 
-  const si = ORDER_FLOW.indexOf(order.status);
+  const isPickup = order.fulfillmentType === "PICKUP";
+  const flow = isPickup ? PICKUP_FLOW : ORDER_FLOW;
+  const labels = isPickup ? PICKUP_LABELS : FLOW_LABELS;
+  const si = flow.indexOf(order.status);
+  const isCancelled = order.status === "CANCELLED";
+  const dispensaryName = order.dispensary?.name || order.dispensaryName || "";
   const notifs = notifications.filter(n => n.orderId === order.id && n.targetRole === "CUSTOMER").slice(0, 5);
 
-  const handleSubmitReview = async () => {
-    if (rating === 0) return;
-    setReviewSubmitting(true);
-    const cname = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : "Anonymous";
-    await api("POST", "/reviews", { orderId: order.id, dispensaryId: order.dispensaryId, customerId: currentUser?.id, customerName: cname, rating, comment: reviewText });
-    notify("Review submitted - thank you!");
-    setExistingReview({ rating, comment: reviewText });
-    setReviewOpen(false);
-    setReviewSubmitting(false);
+  const cancelUnpaid = async () => {
+    if (!window.confirm("Cancel this order? You haven't been charged.")) return;
+    setCancelling(true);
+    const res = await api("POST", `/orders/${order.id}/cancel`);
+    if (res.ok) { notify("Order cancelled"); await fetchOrder(); }
+    else notify(res.data?.error || "Couldn't cancel the order — please try again.", "error");
+    setCancelling(false);
   };
 
   return (
@@ -53,7 +65,7 @@ export default function OrderTrackingPage() {
       <button onClick={() => nav("/dashboard/customer")} className="flex items-center gap-1 text-gray-500 text-xs sm:text-sm mb-2 sm:mb-3"><ArrowLeft className="w-4 h-4" /> Dashboard</button>
       <div className="flex items-center justify-between mb-2 sm:mb-3"><h1 className="text-lg sm:text-xl font-black" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>#{order.id.slice(0,8).toUpperCase()}</h1><StatusBadge status={order.status} /></div>
       <div className="h-28 sm:h-36 rounded-xl sm:rounded-2xl bg-gradient-to-br from-green-50 to-emerald-50 flex items-center justify-center border border-green-200 mb-3 relative">
-        {order.status === "IN_TRANSIT" ? <Truck className="w-10 h-10 text-green-600 animate-bounce" /> : order.status === "DELIVERED" ? <CheckCircle className="w-10 h-10 text-green-600" /> : <Navigation className="w-8 h-8 text-green-600" />}
+        {isCancelled ? <XCircle className="w-10 h-10 text-red-500" /> : order.status === "IN_TRANSIT" ? <Truck className="w-10 h-10 text-green-600 animate-bounce" /> : order.status === "DELIVERED" ? <CheckCircle className="w-10 h-10 text-green-600" /> : isPickup ? <Store className="w-8 h-8 text-green-600" /> : <Navigation className="w-8 h-8 text-green-600" />}
       </div>
       {/* An order is created before the customer is sent to the payment provider, so a failed or
           abandoned payment leaves it sitting here PENDING. Without this they had no way to pay. */}
@@ -79,52 +91,34 @@ export default function OrderTrackingPage() {
             className={`btn-primary w-full h-12 text-sm rounded-xl ${paying ? "cursor-wait" : ""}`}
           >{paying ? "Opening secure checkout…" : "Pay now"}</button>
           {payError && <p className="text-[11px] text-red-600 mt-2">{payError}</p>}
+          <button onClick={cancelUnpaid} disabled={cancelling} className="w-full mt-2 py-2 text-xs font-semibold text-amber-800 underline">{cancelling ? "Cancelling…" : "Cancel this order"}</button>
+        </div>
+      )}
+      {isCancelled && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-3">
+          <p className="font-bold text-sm text-red-800 mb-0.5">This order was cancelled</p>
+          <p className="text-[11px] text-red-700">{order.confirmedAt ? "You paid for this order, so you'll be refunded. We've emailed you the details." : "You weren't charged for this order."}</p>
         </div>
       )}
       {notifs.length > 0 && <div className="mb-3 space-y-1">{notifs.slice(0, 3).map(n => <div key={n.id} className="bg-green-50 border border-green-200 rounded-lg px-3 py-1.5 text-[11px] text-green-800 flex items-center gap-2"><Bell className="w-3 h-3 flex-shrink-0" /><span className="flex-1">{n.msg}</span><span className="text-green-500 ml-auto whitespace-nowrap">{timeAgo(n.time)}</span></div>)}</div>}
-      <div className="bg-white rounded-xl p-4 border mb-3">
-        <h3 className="font-bold text-sm mb-3">Progress</h3>
-        {ORDER_FLOW.map((s, i) => (
+      {!isCancelled && <div className="bg-white rounded-xl p-4 border mb-3">
+        <div className="flex items-center justify-between mb-3"><h3 className="font-bold text-sm">Progress</h3>{!isFinished && <span className="text-[10px] text-gray-400">Updates automatically</span>}</div>
+        {flow.map((s, i) => (
           <div key={s} className="flex items-start gap-2.5">
-            <div className="flex flex-col items-center"><div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${i < si ? "bg-green-600 text-white" : i === si ? "bg-green-600 text-white ring-3 ring-green-100" : "bg-gray-100 text-gray-400"}`}>{i <= si ? <Check className="w-3 h-3" /> : i + 1}</div>{i < ORDER_FLOW.length - 1 && <div className={`w-0.5 h-4 ${i < si ? "bg-green-600" : "bg-gray-200"}`} />}</div>
-            <p className={`text-xs font-semibold pt-0.5 pb-1.5 ${i <= si ? "text-gray-900" : "text-gray-400"}`}>{ORDER_FLOW_LABELS[s]}</p>
+            <div className="flex flex-col items-center"><div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${i < si ? "bg-green-600 text-white" : i === si ? "bg-green-600 text-white ring-3 ring-green-100" : "bg-gray-100 text-gray-400"}`}>{i <= si ? <Check className="w-3 h-3" /> : i + 1}</div>{i < flow.length - 1 && <div className={`w-0.5 h-4 ${i < si ? "bg-green-600" : "bg-gray-200"}`} />}</div>
+            <p className={`text-xs font-semibold pt-0.5 pb-1.5 ${i <= si ? "text-gray-900" : "text-gray-400"}`}>{labels[s]}</p>
           </div>
         ))}
-      </div>
+      </div>}
       <div className="bg-white rounded-xl p-4 border">
-        <p className="text-xs text-gray-500 mb-2">{order.dispensaryName || order.dispName} · {fmtDateTime(order.createdAt)}</p>
+        <p className="text-xs text-gray-500 mb-2">{dispensaryName} · {fmtDateTime(order.createdAt)}</p>
         {(order.items || []).map((i, x) => <div key={x} className="flex justify-between text-sm py-0.5"><span className="text-gray-600">{i.quantity}x {i.productName}</span><span>{formatZAR(i.unitPrice * i.quantity)}</span></div>)}
+        {Number(order.deliveryFee) > 0 && <div className="flex justify-between text-sm py-0.5"><span className="text-gray-600">Delivery</span><span>{formatZAR(order.deliveryFee)}</span></div>}
         <hr className="my-2" /><div className="flex justify-between font-bold text-sm"><span>Total</span><span className="text-green-700">{formatZAR(order.total)}</span></div>
-        {order.driverName && <p className="text-xs text-gray-500 mt-2">Driver: {order.driverName}</p>}
+        <p className="text-xs text-gray-500 mt-2">{isPickup ? "Collect from" : "Delivering to"}: {order.deliveryAddress}</p>
+        {order.driver?.firstName && <p className="text-xs text-gray-500 mt-1">Driver: {order.driver.firstName}</p>}
       </div>
 
-      {order.status === "DELIVERED" && (
-        <div className="mt-3">
-          {existingReview ? (
-            <div className="bg-green-50 rounded-xl border border-green-200 p-4">
-              <p className="text-xs font-bold text-green-700 mb-1">Your review</p>
-              <div className="flex gap-0.5 mb-1">{[1,2,3,4,5].map(s => <span key={s} className={s <= existingReview.rating ? "text-amber-400" : "text-gray-300"}>★</span>)}</div>
-              {existingReview.comment && <p className="text-xs text-gray-600">"{existingReview.comment}"</p>}
-            </div>
-          ) : reviewOpen ? (
-            <div className="bg-white rounded-xl border p-4 shadow-sm">
-              <h3 className="font-bold text-sm mb-3">Rate your order</h3>
-              <div className="flex gap-1 mb-3 justify-center">{[1,2,3,4,5].map(s => (
-                <button key={s} onClick={() => setRating(s)} className={`text-3xl transition-transform hover:scale-110 ${s <= rating ? "text-amber-400" : "text-gray-300"}`}>★</button>
-              ))}</div>
-              <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Tell others what you thought... (optional)" rows={3} className="w-full px-3 py-2 rounded-xl border text-sm focus:ring-2 focus:ring-green-500 outline-none resize-none mb-3" />
-              <div className="flex gap-2">
-                <button onClick={() => setReviewOpen(false)} className="flex-1 py-2.5 rounded-xl border text-sm font-semibold text-gray-600">Cancel</button>
-                <button onClick={handleSubmitReview} disabled={rating === 0 || reviewSubmitting} className={`flex-1 py-2.5 rounded-xl text-white font-bold text-sm transition-colors ${rating === 0 ? "bg-gray-300 cursor-not-allowed" : "bg-green-600 hover:bg-green-700"}`}>{reviewSubmitting ? "Submitting..." : "Submit Review"}</button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={() => setReviewOpen(true)} className="w-full py-3 rounded-xl border-2 border-dashed border-green-300 text-green-700 font-semibold text-sm hover:bg-green-50 transition-colors flex items-center justify-center gap-2">
-              <Star className="w-4 h-4" />Leave a review
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import paymentRoutes from "./routes/payments.js";
 import trackingRoutes from "./routes/tracking.js";
 import adminRoutes from "./routes/admin.js";
 import driverRoutes from "./routes/drivers.js";
+import { isAllowedOrigin } from "./origins.js";
 
 const app = express();
 
@@ -21,51 +22,42 @@ app.use((_req, res, next) => {
   next();
 });
 
-// CORS — supports multiple origins for dev + production
-// Normalize by stripping any trailing slash so env-var typos don't break matching.
-const stripSlash = (s: string) => s.replace(/\/+$/, "");
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  "https://weedeliver-full.vercel.app",
-  "https://weedeliver.online",
-  "https://www.weedeliver.online",
-  "http://localhost:5173",
-  "http://localhost:3000",
-]
-  .filter((o): o is string => Boolean(o))
-  .map(stripSlash);
+// Render (and Vercel) sit in front of us as a proxy. Without this every visitor shares the proxy's
+// IP, so the rate limit below would be one bucket for the whole site.
+app.set("trust proxy", 1);
 
+// CORS — the allow-list lives in origins.ts (shared with the socket server).
 app.use(cors({
-  origin: (origin, cb) => {
-    if (!origin) return cb(null, true);
-    const normalized = stripSlash(origin);
-    const allowed =
-      allowedOrigins.includes(normalized) ||
-      // Allow the custom domain and any of its subdomains
-      /^https:\/\/([a-z0-9-]+\.)?weedeliver\.online$/.test(normalized) ||
-      // Allow this project's Vercel preview deployments
-      /^https:\/\/weedeliver-full-[a-z0-9-]+\.vercel\.app$/.test(normalized);
-    if (allowed || process.env.NODE_ENV !== "production") return cb(null, true);
-    // Reject without throwing — avoids a 500 on disallowed origins
-    return cb(null, false);
-  },
+  origin: (origin, cb) => cb(null, !origin || isAllowedOrigin(origin)),
   credentials: true,
 }));
 
-// Simple rate limiting (per IP, 100 requests per minute)
+// Simple per-IP rate limiting. Mobile networks put many phones behind one IP, so the general limit
+// is generous; sign-in and password reset get a much tighter one against password guessing.
+const GENERAL_LIMIT_PER_MIN = 300;
+const AUTH_LIMIT_PER_10_MIN = 30;
+const AUTH_PATHS = ["/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"];
 const rateLimitMap = new Map<string, { count: number; reset: number }>();
-app.use((req, res, next) => {
-  if (req.path.includes("/webhook")) return next(); // Skip rate limit for webhooks
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
+
+function overLimit(key: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
-  const entry = rateLimitMap.get(ip);
+  const entry = rateLimitMap.get(key);
   if (!entry || now > entry.reset) {
-    rateLimitMap.set(ip, { count: 1, reset: now + 60000 });
-  } else {
-    entry.count++;
-    if (entry.count > 100) {
-      return res.status(429).json({ error: "Too many requests. Please try again in a minute." });
-    }
+    rateLimitMap.set(key, { count: 1, reset: now + windowMs });
+    return false;
+  }
+  entry.count++;
+  return entry.count > limit;
+}
+
+app.use((req, res, next) => {
+  if (req.path.includes("/webhook")) return next(); // payment providers retry; never throttle them
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  if (req.method === "POST" && AUTH_PATHS.includes(req.path) && overLimit(`auth:${ip}`, AUTH_LIMIT_PER_10_MIN, 10 * 60000)) {
+    return res.status(429).json({ error: "Too many attempts. Please wait a few minutes and try again." });
+  }
+  if (overLimit(ip, GENERAL_LIMIT_PER_MIN, 60000)) {
+    return res.status(429).json({ error: "Too many requests. Please try again in a minute." });
   }
   next();
 });

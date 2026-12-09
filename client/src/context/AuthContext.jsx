@@ -50,6 +50,18 @@ export function AuthProvider({ children }) {
     return { ok: false, error: res.data?.error || "Invalid credentials" };
   }, []);
 
+  // Set a new password from an emailed reset link, then sign straight in.
+  const resetPassword = useCallback(async (token, password) => {
+    const res = await api("POST", "/auth/reset-password", { token, password });
+    if (res.ok && res.data?.accessToken) {
+      localStorage.setItem("wd_token", res.data.accessToken);
+      setRefreshToken(res.data.refreshToken);
+      setCurrentUser(res.data.user);
+      return { ok: true, user: res.data.user };
+    }
+    return { ok: false, error: res.data?.error || "Couldn't reset your password" };
+  }, []);
+
   const logout = useCallback(async () => {
     await api("POST", "/auth/logout");
     clearAuthTokens();
@@ -58,7 +70,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ currentUser, setCurrentUser, ageVerified, setAgeVerified, authLoading, login, logout, register }}>
+    <AuthContext.Provider value={{ currentUser, setCurrentUser, ageVerified, setAgeVerified, authLoading, login, logout, register, resetPassword }}>
       {children}
     </AuthContext.Provider>
   );

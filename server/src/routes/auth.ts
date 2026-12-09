@@ -2,9 +2,21 @@ import { Router, Request, Response } from "express";
 import * as authService from "../services/authService.js";
 import { authenticate } from "../middleware/auth.js";
 import prisma from "../prisma.js";
-import { notifyCustomerWelcome } from "../services/notifications.js";
+import { notifyCustomerWelcome, notifyPasswordReset } from "../services/notifications.js";
 
 const router = Router();
+
+// Zod validation errors arrive as a JSON blob in err.message — turn them into one readable sentence.
+const FIELD_LABEL: Record<string, string> = { email: "Email", password: "Password", firstName: "First name", lastName: "Last name" };
+function friendly(err: any): string {
+  const first = err?.errors?.[0];
+  if (!first) return err?.message || "Something went wrong";
+  const field = FIELD_LABEL[first.path?.[0]] || "This field";
+  if (first.code === "too_small" && first.path?.[0] === "password") return "Password must be at least 6 characters";
+  if (first.validation === "email") return "Please enter a valid email address";
+  if (first.code === "too_small") return `${field} is required`;
+  return `${field}: ${first.message}`;
+}
 
 router.post("/register", async (req: Request, res: Response) => {
   try {
@@ -17,7 +29,7 @@ router.post("/register", async (req: Request, res: Response) => {
     // the user ticks "Remember me".
     res.status(201).json({ user: result.user, accessToken: result.accessToken, refreshToken: result.refreshToken });
   } catch (err: any) {
-    res.status(400).json({ error: err.message });
+    res.status(400).json({ error: friendly(err) });
   }
 });
 
@@ -27,7 +39,7 @@ router.post("/login", async (req: Request, res: Response) => {
     res.cookie("refreshToken", result.refreshToken, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", maxAge: 7 * 24 * 60 * 60 * 1000 });
     res.json({ user: result.user, accessToken: result.accessToken, refreshToken: result.refreshToken });
   } catch (err: any) {
-    res.status(401).json({ error: err.message });
+    res.status(401).json({ error: err?.errors ? "Please enter a valid email and password" : "Incorrect email or password" });
   }
 });
 
@@ -46,6 +58,30 @@ router.post("/refresh", async (req: Request, res: Response) => {
     res.json({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
   } catch (err: any) {
     res.status(401).json({ error: err.message });
+  }
+});
+
+const REFRESH_COOKIE = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: (process.env.NODE_ENV === "production" ? "none" : "lax") as "none" | "lax", maxAge: 7 * 24 * 60 * 60 * 1000 };
+
+// Forgot password — always answers the same way, so it can't be used to discover who has an account.
+router.post("/forgot-password", async (req: Request, res: Response) => {
+  try {
+    const result = await authService.createPasswordResetToken(String(req.body?.email || ""));
+    if (result) void notifyPasswordReset(result.user.email, result.user.firstName, result.token);
+  } catch (err) {
+    console.error("[auth] forgot-password failed", err instanceof Error ? err.message : err);
+  }
+  res.json({ message: "If an account exists for that email, we've sent a link to reset your password." });
+});
+
+router.post("/reset-password", async (req: Request, res: Response) => {
+  try {
+    const result = await authService.resetPassword(req.body);
+    res.cookie("refreshToken", result.refreshToken, REFRESH_COOKIE);
+    res.json({ user: result.user, accessToken: result.accessToken, refreshToken: result.refreshToken });
+  } catch (err: any) {
+    const message = err?.errors?.[0]?.message || err.message || "Couldn't reset your password";
+    res.status(400).json({ error: message });
   }
 });
 

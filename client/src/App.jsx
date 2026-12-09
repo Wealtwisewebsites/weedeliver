@@ -16,6 +16,7 @@ import CartBar from "./components/CartBar";
 
 const HomePage = lazy(() => import("./pages/HomePage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const BrowseDispensariesPage = lazy(() => import("./pages/BrowseDispensariesPage"));
 const DispensaryPage = lazy(() => import("./pages/DispensaryPage"));
 const ProductDetailPage = lazy(() => import("./pages/ProductDetailPage"));
@@ -72,6 +73,7 @@ function AppShell() {
             <Route path="/" element={<HomePage />} />
             <Route path="/browse" element={<BrowseDispensariesPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/dispensary/:slug" element={<DispensaryPage />} />
             <Route path="/product/:dispensarySlug/:productId" element={<ProductDetailPage />} />
             <Route path="/cart" element={<CartPage />} />

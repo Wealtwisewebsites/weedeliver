@@ -64,6 +64,11 @@ router.put("/:id/reject", authenticate, requireRole("DISPENSARY"), async (req: R
 // List dispensary members
 router.get("/dispensary/:dispensaryId", authenticate, requireRole("DISPENSARY", "ADMIN"), async (req: Request, res: Response) => {
   try {
+    // Member lists include emails — only the owning dispensary (or an admin) may read them.
+    if (req.user!.role !== "ADMIN") {
+      const disp = await prisma.dispensary.findUnique({ where: { id: req.params.dispensaryId }, select: { userId: true } });
+      if (!disp || disp.userId !== req.user!.id) return res.status(403).json({ error: "Not your dispensary" });
+    }
     const memberships = await prisma.membership.findMany({
       where: { dispensaryId: req.params.dispensaryId },
       include: { user: { select: { firstName: true, lastName: true, email: true } } },

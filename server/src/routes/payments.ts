@@ -7,6 +7,9 @@ import {
   verifyStitchWebhook, parseStitchWebhook, amountsMatch, stitchPayerName, type StitchPaymentResult,
 } from "../services/stitch.js";
 import crypto from "crypto";
+import { onOrderPaid } from "../services/orderEvents.js";
+import { notifyAdminRefundNeeded } from "../services/notifications.js";
+import { cancelAbandonedOrders } from "../services/orderService.js";
 
 const router = Router();
 
@@ -104,19 +107,32 @@ async function confirmPayment(paymentId: string, providerRef: string, io?: any) 
     data: { status: "CONFIRMED", confirmedAt: new Date() },
   });
   if (moved.count === 0) {
-    console.warn(`[payments] payment ${paymentId} succeeded but order ${payment.orderId} was not pending — check for a duplicate payment to refund`);
+    // Paid after the order was cancelled, or paid twice — the customer must get this money back.
+    console.warn(`[payments] payment ${paymentId} succeeded but order ${payment.orderId} was not pending — refund needed`);
+    notifyRefundForStrayPayment(payment.orderId, Number(payment.amount));
     return payment;
   }
-  const order = await prisma.order.findUnique({
-    where: { id: payment.orderId },
-    include: { dispensary: { select: { id: true, name: true } } },
-  });
-  if (io && order) {
-    io.to(`dispensary:${order.dispensaryId}`).emit("new_order", order);
-    io.to(`order:${order.id}`).emit("order_status", { orderId: order.id, status: "CONFIRMED" });
-    io.to("admin").emit("order_update", order);
-  }
+  // Now the order is real: live-notify the dispensary and email the customer + dispensary.
+  onOrderPaid(payment.orderId, io);
   return payment;
+}
+
+function notifyRefundForStrayPayment(orderId: string, amount: number) {
+  prisma.order.findUnique({
+    where: { id: orderId },
+    include: { items: true, dispensary: { select: { name: true } }, customer: { select: { email: true } } },
+  }).then((order) => {
+    if (!order) return;
+    const reason = order.status === "CANCELLED"
+      ? "The customer paid after this order had already been cancelled."
+      : "The customer paid twice for this order — refund the duplicate.";
+    return notifyAdminRefundNeeded({
+      id: order.id,
+      total: amount,
+      deliveryAddress: order.deliveryAddress,
+      items: order.items.map((i) => ({ productName: i.productName, quantity: i.quantity })),
+    }, order.dispensary.name, order.customer.email, reason);
+  }).catch((err) => console.error("[payments] could not send refund alert", err instanceof Error ? err.message : err));
 }
 
 async function failPayment(paymentId: string, reason: string, providerRef?: string) {
@@ -520,5 +536,36 @@ router.get("/:id", authenticate, async (req: Request, res: Response) => {
     res.json(payment);
   } catch (err: unknown) { res.status(500).json({ error: "Could not retrieve payment" }); }
 });
+
+// ─── Abandoned unpaid orders ───
+// An order holds its stock from checkout. Stitch links expire after an hour, so anything still unpaid
+// after two hours is abandoned — but check Stitch first so a late payment is credited, never cancelled.
+const ABANDONED_AFTER_MS = 2 * 60 * 60 * 1000;
+const SWEEP_EVERY_MS = 15 * 60 * 1000;
+
+async function orderMayStillBePaid(orderId: string, io: unknown): Promise<boolean> {
+  const latest = await prisma.payment.findFirst({
+    where: { orderId, provider: "STITCH", providerRef: { not: null } },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!latest?.providerRef || !isStitchConfigured(STITCH)) return false;
+  try {
+    const result = await stitch.getPaymentLink(latest.providerRef);
+    const outcome = await applyStitchOutcome(latest, latest.providerRef, result, io);
+    // Paid (now confirmed), still open, or paid the wrong amount (needs a human) — don't auto-cancel.
+    return outcome !== "failed";
+  } catch (err) {
+    console.error(`[payments] could not check Stitch for order ${orderId}`, err instanceof Error ? err.message : err);
+    return true; // unsure — try again next sweep
+  }
+}
+
+export function startAbandonedOrderSweep(io: unknown) {
+  const run = () => cancelAbandonedOrders(ABANDONED_AFTER_MS, (orderId) => orderMayStillBePaid(orderId, io))
+    .then((n) => { if (n > 0) console.info(`[payments] released stock from ${n} abandoned unpaid order(s)`); })
+    .catch((err) => console.error("[payments] abandoned order sweep failed", err instanceof Error ? err.message : err));
+  setTimeout(run, 60 * 1000);
+  return setInterval(run, SWEEP_EVERY_MS);
+}
 
 export default router;

@@ -2,12 +2,40 @@ import { Router, Request, Response } from "express";
 import prisma from "../prisma.js";
 import { authenticate } from "../middleware/auth.js";
 import { requireRole } from "../middleware/guards.js";
-import { notifyApproved } from "../services/notifications.js";
+import { notifyApproved, emailConfigStatus, sendTestEmail } from "../services/notifications.js";
 
 const router = Router();
 
 // All routes require ADMIN
 router.use(authenticate, requireRole("ADMIN"));
+
+// System check — is everything the business depends on actually configured?
+router.get("/system-check", async (_req: Request, res: Response) => {
+  const email = emailConfigStatus();
+  const stitchReady = Boolean(process.env.STITCH_CLIENT_ID && process.env.STITCH_CLIENT_SECRET && process.env.STITCH_WEBHOOK_SECRET);
+  const [approvedDispensaries, approvedDrivers, pendingDispensaries, pendingDrivers] = await Promise.all([
+    prisma.dispensary.count({ where: { isApproved: true, isActive: true } }),
+    prisma.driver.count({ where: { status: "APPROVED" } }),
+    prisma.dispensary.count({ where: { isApproved: false } }),
+    prisma.driver.count({ where: { status: "PENDING" } }),
+  ]).catch(() => [0, 0, 0, 0]);
+  res.json({
+    email,
+    payments: {
+      stitch: stitchReady,
+      stitchMode: !stitchReady ? null : /^test-/i.test(process.env.STITCH_CLIENT_ID || "") ? "TEST" : "LIVE",
+    },
+    clientUrl: process.env.CLIENT_URL || null,
+    counts: { approvedDispensaries, approvedDrivers, pendingDispensaries, pendingDrivers },
+  });
+});
+
+// Send a test email to the signed-in admin, to prove delivery works end to end.
+router.post("/system-check/email", async (req: Request, res: Response) => {
+  const ok = await sendTestEmail(req.user!.email);
+  if (!ok) return res.status(502).json({ error: "The email could not be sent — check RESEND_API_KEY and EMAIL_FROM on Render (see the server logs for Resend's reason)." });
+  res.json({ sentTo: req.user!.email });
+});
 
 // List users with pagination and filters
 router.get("/users", async (req: Request, res: Response) => {

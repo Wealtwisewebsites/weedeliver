@@ -58,7 +58,7 @@ export default function CartPage() {
         <div className="flex justify-between text-sm"><span className="text-gray-500">Delivery</span><span className="font-medium text-gray-900">{formatZAR(deliveryFee)}</span></div>
         <div className="flex justify-between pt-2.5 border-t border-gray-100"><span className="font-bold text-gray-900">Total</span><span className="font-bold text-gray-900">{formatZAR(cartTotal + deliveryFee)}</span></div>
       </div>
-      <button onClick={() => currentUser ? nav("/checkout") : nav("/login")} className="btn-primary w-full h-14 mt-4 text-base">Go to checkout</button>
+      <button onClick={() => nav("/checkout")} className="btn-primary w-full h-14 mt-4 text-base">Go to checkout</button>
       <button onClick={() => nav(cartDispensary ? `/dispensary/${cartDispensary.slug}` : "/browse")} className="w-full h-11 mt-1 text-sm font-semibold text-gray-600 hover:text-gray-900">Add more items</button>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Package, Leaf, Store, Edit, Clock, Check, CheckCircle, MapPin, Truck, CreditCard, Upload, Eye, Heart, AlertCircle, BarChart3 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { formatZAR, timeAgo, isDispensaryOpen } from "../lib/formatters";
@@ -9,6 +9,11 @@ import ImageUploadBox from "../components/ImageUploadBox";
 import DispensaryProductsTab from "./DispensaryProductsTab";
 import { useAuth } from "../context/AuthContext";
 import { useUI } from "../context/UIContext";
+import { useAutoRefresh, playChime } from "../lib/useAutoRefresh";
+
+const ORDER_REFRESH_MS = 15000;
+const orderRef = (id) => `#${String(id).slice(0, 8).toUpperCase()}`;
+const customerName = (o) => [o.customer?.firstName, o.customer?.lastName].filter(Boolean).join(" ") || "Customer";
 
 // operatingHours & socialLinks arrive from the API as JSON strings — parse them to objects for editing.
 const safeParse = (val, fallback) => {
@@ -36,27 +41,48 @@ export default function DispensaryDashboardPage() {
   const [loadError, setLoadError] = useState(null);
   useEffect(() => { markRead("DISPENSARY"); }, [tab]);
 
-  const load = async () => {
-    setLoading(true);
+  // Paid orders the dispensary hasn't seen yet — used to chime when a new one arrives.
+  const knownNewOrders = useRef(null);
+  const announceNewOrders = (orders) => {
+    const fresh = orders.filter(o => o.status === "CONFIRMED").map(o => o.id);
+    if (knownNewOrders.current) {
+      const arrived = fresh.filter(id => !knownNewOrders.current.has(id));
+      if (arrived.length > 0) {
+        playChime();
+        notify(arrived.length === 1 ? "🛎️ New paid order — tap Start preparing" : `🛎️ ${arrived.length} new paid orders`);
+      }
+    }
+    knownNewOrders.current = new Set(fresh);
+  };
+
+  // `silent` refreshes run in the background every few seconds: no spinner, and a brief network
+  // blip never replaces the dashboard with an error screen.
+  const load = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     const res = await api("GET", "/dispensaries/mine");
     if (res.ok && Array.isArray(res.data)) {
       setLoadError(null);
-      setMyDisps(res.data);
+      setMyDisps(prev => (silent && JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data));
       if (res.data.length > 0) {
         const ordRes = await api("GET", `/orders/dispensary/${res.data[0].id}`);
-        if (ordRes.ok && ordRes.data) setMyOrders(ordRes.data);
+        if (ordRes.ok && Array.isArray(ordRes.data)) {
+          setMyOrders(ordRes.data);
+          announceNewOrders(ordRes.data);
+        }
       }
-    } else {
+    } else if (!silent) {
       // The request failed (expired session, network, server error). Never treat this as
       // "you have no dispensary" — that wrongly pushes an existing owner into the create form.
       setLoadError(res.status === 401 ? "Your session expired. Please sign in again." : "Couldn't load your store. Check your connection and try again.");
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
-  useEffect(() => { load(); }, [currentUser?.id]);
+  useEffect(() => { knownNewOrders.current = null; load(); }, [currentUser?.id]);
+  useAutoRefresh(() => load({ silent: true }), ORDER_REFRESH_MS, myDisps.length > 0);
 
   const myIds = myDisps.map(d => d.id);
-  const pending = myOrders.filter(o => o.status === "PENDING");
+  // Orders arrive here already paid (CONFIRMED) — those are the new ones waiting for the store.
+  const pending = myOrders.filter(o => o.status === "CONFIRMED");
   const active = myOrders.filter(o => !["DELIVERED", "CANCELLED"].includes(o.status));
   const rev = myOrders.filter(o => o.status === "DELIVERED").reduce((s, o) => s + Number(o.total || 0), 0);
 
@@ -108,10 +134,14 @@ export default function DispensaryDashboardPage() {
   };
 
   const updateOrderStatus = async (orderId, status) => {
+    if (status === "CANCELLED" && !window.confirm("Decline this order? The customer has already paid, so they'll be refunded.")) return;
     const res = await api("PUT", `/orders/${orderId}/status`, { status });
     if (res.ok) {
       setMyOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
-      notify(`Order updated to ${status.replace(/_/g, " ")}`);
+      notify(status === "CANCELLED" ? "Order declined — the customer will be refunded" : `Order updated to ${status.replace(/_/g, " ").toLowerCase()}`);
+    } else {
+      notify(res.data?.error || "Couldn't update the order — please try again.", "error");
+      load({ silent: true });
     }
   };
 
@@ -230,35 +260,36 @@ export default function DispensaryDashboardPage() {
         </div>
       )}
       <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-3 sm:mb-4">
-        <div className="rounded-xl p-3 text-center bg-amber-50 text-amber-700"><p className="text-xl font-black">{pending.length}</p><p className="text-[10px] font-medium">Pending</p></div>
+        <div className="rounded-xl p-3 text-center bg-amber-50 text-amber-700"><p className="text-xl font-black">{pending.length}</p><p className="text-[10px] font-medium">New</p></div>
         <div className="rounded-xl p-3 text-center bg-blue-50 text-blue-700"><p className="text-xl font-black">{active.length}</p><p className="text-[10px] font-medium">Active</p></div>
         <div className="rounded-xl p-3 text-center bg-green-50 text-green-700"><p className="text-xl font-black">{formatZAR(rev)}</p><p className="text-[10px] font-medium">Revenue</p></div>
       </div>
       <div className="flex gap-1 mb-3 sm:mb-4 overflow-x-auto scrollbar-hide">{[{ id: "orders", l: "Orders", ic: Package, b: pending.length }, { id: "storefront", l: "Storefront", ic: Edit }, { id: "products", l: "Products", ic: Leaf }, { id: "settings", l: "Settings", ic: Clock }, { id: "analytics", l: "Analytics", ic: BarChart3 }].map(t => <button key={t.id} onClick={() => setTab(t.id)} className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap ${tab === t.id ? "bg-green-600 text-white" : "bg-gray-100 text-gray-600"}`}><t.ic className="w-3.5 h-3.5" />{t.l}{t.b > 0 && <span className={`ml-0.5 px-1.5 py-0.5 text-[9px] rounded-full font-bold ${tab === t.id ? "bg-white text-green-700" : "bg-red-500 text-white"}`}>{t.b}</span>}</button>)}</div>
 
       {tab === "orders" && <div className="space-y-2.5">
-        {myOrders.length === 0 && <p className="text-center text-gray-400 py-8 text-sm">No orders yet — waiting for customers!</p>}
+        {myOrders.length === 0 && <p className="text-center text-gray-400 py-8 text-sm">No orders yet. New paid orders appear here automatically, with a chime. Keep this page open.</p>}
         {myOrders.map(o => (
-          <div key={o.id} className={`bg-white rounded-xl p-3.5 border transition-all ${o.status === "PENDING" ? "border-amber-300 ring-1 ring-amber-100 shadow-md" : "border-gray-100"}`}>
+          <div key={o.id} className={`bg-white rounded-xl p-3.5 border transition-all ${o.status === "CONFIRMED" ? "border-amber-300 ring-1 ring-amber-100 shadow-md" : "border-gray-100"}`}>
             <div className="flex items-center justify-between mb-1.5">
               <div className="flex items-center gap-2 min-w-0">
-                <div><p className="font-bold text-sm">#{o.id.toUpperCase()}</p><p className="text-[11px] text-gray-500">{o.customerName} · {timeAgo(o.createdAt)}</p></div>
+                <div><p className="font-bold text-sm">{orderRef(o.id)}</p><p className="text-[11px] text-gray-500">{customerName(o)}{o.customer?.phone ? ` · ${o.customer.phone}` : ""} · {timeAgo(o.createdAt)}</p></div>
                 {o.fulfillmentType === "PICKUP" && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">PICKUP</span>}
               </div>
               <StatusBadge status={o.status} />
             </div>
             <p className="text-xs text-gray-600 mb-1">{(o.items || []).map(i => `${i.quantity}× ${i.productName}`).join(", ")}</p>
             <p className="text-[11px] text-gray-400 mb-2"><MapPin className="w-3 h-3 inline mr-0.5" />{o.deliveryAddress}</p>
+            {o.specialInstructions && <p className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mb-2">Note: {o.specialInstructions}</p>}
             <div className="flex items-center justify-between">
               <span className="font-bold text-green-700 text-sm">{formatZAR(o.total)}</span>
               <div className="flex gap-1.5">
-                {o.status === "PENDING" && <><button onClick={() => updateOrderStatus(o.id, "CONFIRMED")} className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-[11px] font-bold flex items-center gap-1"><Check className="w-3 h-3" />Accept</button><button onClick={() => updateOrderStatus(o.id, "CANCELLED")} className="px-2.5 py-1.5 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold">Decline</button></>}
-                {o.status === "CONFIRMED" && <button onClick={() => updateOrderStatus(o.id, "PREPARING")} className="px-3 py-1.5 rounded-lg bg-orange-500 text-white text-[11px] font-bold">Start Preparing</button>}
+                {o.status === "CONFIRMED" && <><button onClick={() => updateOrderStatus(o.id, "PREPARING")} className="px-3 py-2 rounded-lg bg-green-600 text-white text-xs font-bold flex items-center gap-1"><Check className="w-3.5 h-3.5" />Start preparing</button><button onClick={() => updateOrderStatus(o.id, "CANCELLED")} className="px-2.5 py-2 rounded-lg bg-red-100 text-red-700 text-xs font-bold">Decline</button></>}
                 {o.status === "PREPARING" && <button onClick={() => updateOrderStatus(o.id, "READY_FOR_PICKUP")} className="px-3 py-1.5 rounded-lg bg-cyan-600 text-white text-[11px] font-bold">Ready for Pickup</button>}
                 {o.status === "READY_FOR_PICKUP" && (o.fulfillmentType === "PICKUP"
                   ? <button onClick={() => updateOrderStatus(o.id, "DELIVERED")} className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-[11px] font-bold flex items-center gap-1"><Check className="w-3 h-3" />Mark Collected</button>
                   : <span className="text-[11px] text-gray-500 italic">Waiting for driver...</span>)}
-                {o.status === "DRIVER_ASSIGNED" && <span className="text-[11px] text-indigo-600 font-medium">Driver {o.driverName} coming</span>}
+                {o.status === "DRIVER_ASSIGNED" && <span className="text-[11px] text-indigo-600 font-medium">{o.driver?.firstName ? `${o.driver.firstName} is` : "A driver is"} on the way to collect</span>}
+                {o.status === "CANCELLED" && <span className="text-[11px] text-red-600 font-medium">Cancelled</span>}
                 {o.status === "IN_TRANSIT" && <span className="text-[11px] text-purple-600 font-medium">In transit</span>}
                 {o.status === "DELIVERED" && <span className="text-[11px] text-green-600 font-semibold flex items-center gap-1"><CheckCircle className="w-3 h-3" />{o.fulfillmentType === "PICKUP" ? "Collected" : "Delivered"}</span>}
               </div>

@@ -8,6 +8,14 @@ const router = Router();
 // Get tracking for an order
 router.get("/:orderId", authenticate, async (req: Request, res: Response) => {
   try {
+    const order = await prisma.order.findUnique({
+      where: { id: req.params.orderId },
+      select: { customerId: true, driverId: true, dispensary: { select: { userId: true } } },
+    });
+    const u = req.user!;
+    if (!order || !(u.role === "ADMIN" || order.customerId === u.id || order.driverId === u.id || order.dispensary.userId === u.id)) {
+      return res.status(404).json({ error: "No tracking data" });
+    }
     const tracking = await prisma.deliveryTracking.findUnique({
       where: { orderId: req.params.orderId },
     });
@@ -19,8 +27,12 @@ router.get("/:orderId", authenticate, async (req: Request, res: Response) => {
 // Driver pushes GPS location
 router.post("/driver/location", authenticate, requireRole("DRIVER"), async (req: Request, res: Response) => {
   try {
-    const { lat, lng, orderId } = req.body;
-    if (!lat || !lng) return res.status(400).json({ error: "lat and lng required" });
+    const { lat, lng, orderId } = req.body || {};
+    if (typeof lat !== "number" || typeof lng !== "number") return res.status(400).json({ error: "lat and lng required" });
+    if (orderId) {
+      const order = await prisma.order.findUnique({ where: { id: String(orderId) }, select: { driverId: true } });
+      if (order?.driverId !== req.user!.id) return res.status(403).json({ error: "Not your delivery" });
+    }
 
     // Update driver's current location
     await prisma.driver.update({

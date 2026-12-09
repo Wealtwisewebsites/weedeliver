@@ -8,6 +8,9 @@ import { StatusBadge } from "../components/StatusBadge";
 import ImageUploadBox from "../components/ImageUploadBox";
 import { useAuth } from "../context/AuthContext";
 import { useUI } from "../context/UIContext";
+import { useAutoRefresh } from "../lib/useAutoRefresh";
+
+const DRIVER_REFRESH_MS = 15000;
 
 export default function DriverDashboardPage() {
   const { currentUser } = useAuth();
@@ -45,6 +48,8 @@ export default function DriverDashboardPage() {
     setOrders(list);
   });
   useEffect(() => { loadOrders(); }, []);
+  // New deliveries and status changes show up without a manual refresh.
+  useAutoRefresh(loadOrders, DRIVER_REFRESH_MS);
 
   const available = orders.filter(o => o.status === "READY_FOR_PICKUP");
   const myDel = orders.filter(o => o.driverId === currentUser?.id);
@@ -57,6 +62,10 @@ export default function DriverDashboardPage() {
     const res = await api("PUT", `/orders/${orderId}/status`, { status, ...extra });
     if (res.ok) {
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status, ...extra } : o));
+      if (status === "DELIVERED") notify("Delivery completed — nice work!");
+    } else {
+      notify(res.data?.error || "Couldn't update this delivery — please try again.", "error");
+      loadOrders();
     }
   };
 
@@ -327,8 +336,8 @@ export default function DriverDashboardPage() {
               <div className="bg-white rounded-xl p-4 border shadow-sm space-y-2 mb-3">
                 <div className="flex justify-between"><h3 className="font-bold">#{activeDel.id.slice(0,8).toUpperCase()}</h3><StatusBadge status={activeDel.status} /></div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="bg-gray-50 rounded-xl p-3"><p className="text-[10px] text-gray-400 mb-0.5">Pickup from</p><p className="font-semibold">{activeDel.dispensaryName}</p></div>
-                  <div className="bg-gray-50 rounded-xl p-3"><p className="text-[10px] text-gray-400 mb-0.5">Deliver to</p><p className="font-semibold text-xs">{activeDel.deliveryAddress}</p></div>
+                  <div className="bg-gray-50 rounded-xl p-3"><p className="text-[10px] text-gray-400 mb-0.5">Pickup from</p><p className="font-semibold">{activeDel.dispensaryName}</p>{activeDel.dispensary?.address && <p className="text-[11px] text-gray-500">{activeDel.dispensary.address}</p>}</div>
+                  <div className="bg-gray-50 rounded-xl p-3"><p className="text-[10px] text-gray-400 mb-0.5">Deliver to</p><p className="font-semibold text-xs">{activeDel.deliveryAddress}</p>{activeDel.customer?.firstName && <p className="text-[11px] text-gray-500 mt-0.5">{activeDel.customer.firstName}{activeDel.customer.phone && <> · <a href={`tel:${activeDel.customer.phone}`} className="text-green-700 font-semibold underline">{activeDel.customer.phone}</a></>}</p>}</div>
                 </div>
                 <p className="text-xs text-gray-500">{(activeDel.items || []).map(i => `${i.quantity}× ${i.productName}`).join(", ")}</p>
                 <div className="flex justify-between text-sm pt-1"><span className="text-gray-500">Your earnings</span><span className="font-bold text-green-700">{formatZAR(Number(activeDel.deliveryFee || 0))}</span></div>

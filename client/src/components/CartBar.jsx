@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 
 /** Pages that already show the order (or aren't for shopping) don't get the floating cart bar. */
-const HIDDEN_ON = ["/cart", "/checkout", "/payment", "/order", "/login", "/dashboard"];
+const HIDDEN_ON = ["/cart", "/checkout", "/payment", "/order", "/login", "/reset-password", "/dashboard"];
 
 /** Floating "View cart" bar, like delivery apps show while you shop. */
 export default function CartBar() {
