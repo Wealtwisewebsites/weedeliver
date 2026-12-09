@@ -31,10 +31,10 @@ const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 function AgeGate() {
   const { setAgeVerified } = useAuth();
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: "linear-gradient(135deg, #0a2e12, #1A7A2E, #0f4a2a)", fontFamily: "'DM Sans', sans-serif" }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: "linear-gradient(135deg, #0a2e12, #1A7A2E, #0f4a2a)", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
       <div className="max-w-md w-full bg-white/10 backdrop-blur-xl rounded-3xl p-8 text-center border border-white/20 shadow-2xl">
         <img src={LOGO_URL} alt="WeeDeliver" className="h-28 mx-auto mb-4 drop-shadow-2xl" />
-        <h1 className="text-3xl font-black tracking-tight mb-2" style={{ fontFamily: "'Outfit', sans-serif" }}><span className="text-green-400">WEE</span><span style={{ background: "linear-gradient(90deg, #4ade80 50%, #ffffff 50%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>D</span><span className="text-white">eliver</span></h1>
+        <h1 className="text-3xl font-black tracking-tight mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}><span className="text-green-400">WEE</span><span style={{ background: "linear-gradient(90deg, #4ade80 50%, #ffffff 50%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>D</span><span className="text-white">eliver</span></h1>
         <p className="text-green-200 text-sm mb-8">South Africa's Cannabis Delivery Platform</p>
         <div className="bg-white/10 rounded-2xl p-6 mb-6 border border-white/10"><Shield className="w-8 h-8 text-amber-300 mx-auto mb-3" /><h2 className="text-white font-bold text-lg mb-2">Age Verification Required</h2><p className="text-green-200 text-sm">You must be 18 years or older to access this platform.</p></div>
         <button onClick={() => setAgeVerified(true)} className="w-full bg-white text-green-800 font-bold py-3.5 rounded-full hover:bg-green-50 transition-all text-lg shadow-lg">I am 18 or older — Enter</button>
@@ -63,7 +63,7 @@ function AppShell() {
   const LoadingSpinner = () => <div className="p-8 text-center text-gray-500">Loading...</div>;
 
   return (
-    <div className="min-h-screen bg-gray-50" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+    <div className="min-h-screen bg-gray-50" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
       <Toast />
       <Navbar />
       <main className="min-h-screen pb-20">

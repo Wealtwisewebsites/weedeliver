@@ -57,18 +57,18 @@ export default function LoginPage() {
           </div>
           {mode === "register" && <>
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="block text-[11px] text-gray-500 mb-1">First Name</label><input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="Thabo" className="w-full px-3 py-2 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-green-500" /></div>
-              <div><label className="block text-[11px] text-gray-500 mb-1">Last Name</label><input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Mokoena" className="w-full px-3 py-2 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-green-500" /></div>
+              <div><label className="block text-xs font-medium text-gray-600 mb-1.5">First Name</label><input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="Thabo" className="w-full px-3.5 h-12 rounded-xl border border-gray-200 text-[15px] outline-none focus:ring-2 focus:ring-green-500" /></div>
+              <div><label className="block text-xs font-medium text-gray-600 mb-1.5">Last Name</label><input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Mokoena" className="w-full px-3.5 h-12 rounded-xl border border-gray-200 text-[15px] outline-none focus:ring-2 focus:ring-green-500" /></div>
             </div>
-            <div><label className="block text-[11px] text-gray-500 mb-1">Phone (optional)</label><input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+27821234567" className="w-full px-3 py-2 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-green-500" /></div>
-            <div><label className="block text-[11px] text-gray-500 mb-1">Account Type</label>
+            <div><label className="block text-xs font-medium text-gray-600 mb-1.5">Phone (optional)</label><input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+27821234567" className="w-full px-3.5 h-12 rounded-xl border border-gray-200 text-[15px] outline-none focus:ring-2 focus:ring-green-500" /></div>
+            <div><label className="block text-xs font-medium text-gray-600 mb-1.5">Account Type</label>
               <div className="grid grid-cols-3 gap-1">{[{r:"CUSTOMER",l:"Customer",i:"\u{1F464}"},{r:"DISPENSARY",l:"Dispensary",i:"\u{1FAA8}"},{r:"DRIVER",l:"Driver",i:"\u{1F6F5}"}].map(t => (
                 <button key={t.r} onClick={() => setRole(t.r)} className={`py-2 rounded-lg border text-xs font-bold transition ${role===t.r?"border-green-500 bg-green-50 text-green-700":"border-gray-200 text-gray-500"}`}>{t.i} {t.l}</button>
               ))}</div>
             </div>
           </>}
-          <div><label className="block text-[11px] text-gray-500 mb-1">Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com" className="w-full px-3 py-2 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-green-500" /></div>
-          <div><label className="block text-[11px] text-gray-500 mb-1">Password</label><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Min 6 characters" className="w-full px-3 py-2 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-green-500" onKeyDown={e => e.key === "Enter" && handleSubmit()} /></div>
+          <div><label className="block text-xs font-medium text-gray-600 mb-1.5">Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com" className="w-full px-3.5 h-12 rounded-xl border border-gray-200 text-[15px] outline-none focus:ring-2 focus:ring-green-500" /></div>
+          <div><label className="block text-xs font-medium text-gray-600 mb-1.5">Password</label><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Min 6 characters" className="w-full px-3.5 h-12 rounded-xl border border-gray-200 text-[15px] outline-none focus:ring-2 focus:ring-green-500" onKeyDown={e => e.key === "Enter" && handleSubmit()} /></div>
           {mode === "login" && (
             <label className="flex items-center gap-2 cursor-pointer select-none py-0.5">
               <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500 accent-green-600 cursor-pointer" />

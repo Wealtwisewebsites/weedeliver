@@ -87,7 +87,7 @@ export default function DriverDashboardPage() {
           <div className="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center" style={{ background: "linear-gradient(135deg, #1A7A2E, #2d9a4a)" }}>
             <Truck className="w-7 h-7 text-white" />
           </div>
-          <h1 className="text-xl font-black" style={{ fontFamily: "'Outfit', sans-serif" }}>Become a WeeDeliver Driver</h1>
+          <h1 className="text-xl font-black" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Become a WeeDeliver Driver</h1>
           <p className="text-gray-500 text-sm mt-1">Earn on your own schedule delivering across SA</p>
         </div>
 
@@ -230,7 +230,7 @@ export default function DriverDashboardPage() {
     return (
       <div className="max-w-md mx-auto px-4 py-12 text-center">
         <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4"><AlertCircle className="w-7 h-7 text-red-600" /></div>
-        <h1 className="text-xl font-black mb-2" style={{ fontFamily: "'Outfit', sans-serif" }}>Application Not Approved</h1>
+        <h1 className="text-xl font-black mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Application Not Approved</h1>
         <p className="text-gray-500 text-sm mb-4">Unfortunately your driver application wasn't approved at this time.</p>
         {profile.declineReason && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-left mb-5">
@@ -248,7 +248,7 @@ export default function DriverDashboardPage() {
     return (
       <div className="max-w-md mx-auto px-4 py-12 text-center">
         <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4"><Clock className="w-7 h-7 text-amber-600" /></div>
-        <h1 className="text-xl font-black mb-2" style={{ fontFamily: "'Outfit', sans-serif" }}>Application Under Review</h1>
+        <h1 className="text-xl font-black mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Application Under Review</h1>
         <p className="text-gray-500 text-sm mb-5">Our team is reviewing your documents and running background checks. You'll be notified once a decision is made.</p>
         <div className="bg-white rounded-2xl border p-5 text-left space-y-3">
           {[{ l: "Background check", d: "Verifying ID with Home Affairs" }, { l: "Document review", d: "Checking licence & vehicle registration" }, { l: "Account activation", d: "Pending final approval" }].map((item, i) => (
@@ -271,7 +271,7 @@ export default function DriverDashboardPage() {
           <div className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${driverOnline ? "bg-green-500" : "bg-gray-400"}`} />
         </div>
         <div>
-          <h1 className="font-black text-base" style={{ fontFamily: "'Outfit', sans-serif" }}>{currentUser?.firstName} {currentUser?.lastName}</h1>
+          <h1 className="font-black text-base" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{currentUser?.firstName} {currentUser?.lastName}</h1>
           <p className="text-[11px]">{driverOnline ? <span className="text-green-600 font-semibold">● Online — ready for deliveries</span> : <span className="text-gray-400">● Offline</span>}</p>
         </div>
       </div>

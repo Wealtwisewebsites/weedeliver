@@ -60,7 +60,7 @@ export default function PaymentCallbackPage() {
         {status === "failed" && <XCircle className="w-7 h-7 text-red-600" />}
         {status === "pending" && <Clock className="w-7 h-7 text-amber-600" />}
       </div>
-      <h2 className="text-lg font-black mb-2" style={{ fontFamily: "'Outfit', sans-serif" }}>{status === "success" ? "Payment Successful!" : status === "failed" ? "Payment Failed" : status === "pending" ? "Processing..." : "Verifying Payment..."}</h2>
+      <h2 className="text-lg font-black mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{status === "success" ? "Payment Successful!" : status === "failed" ? "Payment Failed" : status === "pending" ? "Processing..." : "Verifying Payment..."}</h2>
       <p className="text-sm text-gray-500 mb-6">{message}</p>
       {status === "failed" && <button onClick={() => nav("/dashboard/customer")} className="px-6 py-2.5 rounded-full bg-green-600 text-white font-bold text-sm">View My Orders</button>}
       {status === "success" && <button onClick={() => nav("/dashboard/customer")} className="px-6 py-2.5 rounded-full bg-green-600 text-white font-bold text-sm">View My Orders</button>}

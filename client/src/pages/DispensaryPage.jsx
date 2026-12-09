@@ -41,34 +41,39 @@ export default function DispensaryPage() {
 
   return (
     <div className="bg-gray-50 min-h-screen">
-      <div className="relative overflow-hidden" style={{ background: d.bannerUrl ? undefined : fallbackColor }}>
-        {d.bannerUrl ? <img src={d.bannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <div className="absolute inset-0 opacity-15"><LeafIcon className="absolute text-white w-20 h-20 top-4 right-8 rotate-12" /><LeafIcon className="absolute text-white w-14 h-14 bottom-6 left-12 -rotate-30" /><LeafIcon className="absolute text-white w-10 h-10 top-8 left-1/3 rotate-45" /></div>}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/10" />
-        <button onClick={() => nav("/")} aria-label="Back" className="tap absolute top-3 left-3 w-10 h-10 flex items-center justify-center bg-white text-gray-900 rounded-full shadow-md z-10"><ArrowLeft className="w-5 h-5" /></button>
-        {d.openNow && <div className="absolute top-4 right-3 flex items-center gap-1.5 bg-white/95 text-green-700 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm z-10"><span className="w-2 h-2 rounded-full bg-green-500" />Open now</div>}
-        <div className="relative z-10 max-w-4xl mx-auto px-3 sm:px-4 pt-16 sm:pt-24 pb-5 sm:pb-8 md:pt-36 md:pb-10">
-          <div className="flex items-end gap-3 sm:gap-4">
-            <div className="w-18 h-18 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-xl sm:rounded-2xl shadow-xl border-3 sm:border-4 border-white flex-shrink-0 overflow-hidden" style={{ width: "72px", height: "72px", background: d.profileUrl ? undefined : "rgba(255,255,255,0.15)" }}>
-              {d.profileUrl ? <img src={d.profileUrl} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center backdrop-blur-sm"><Leaf className="w-8 sm:w-12 h-8 sm:h-12 text-white/80" /></div>}
+      {/* Cover banner */}
+      <div className="relative h-40 sm:h-56 overflow-hidden" style={{ background: d.bannerUrl ? undefined : fallbackColor }}>
+        {d.bannerUrl ? <img src={d.bannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <div className="absolute inset-0 opacity-15"><LeafIcon className="absolute text-white w-24 h-24 top-4 right-8 rotate-12" /><LeafIcon className="absolute text-white w-16 h-16 bottom-10 left-12 -rotate-30" /><LeafIcon className="absolute text-white w-10 h-10 top-8 left-1/3 rotate-45" /></div>}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/25 to-transparent" />
+        <button onClick={() => nav("/")} aria-label="Back" className="tap absolute top-3 left-3 w-11 h-11 flex items-center justify-center bg-white text-gray-900 rounded-full shadow-md z-10"><ArrowLeft className="w-5 h-5" /></button>
+      </div>
+
+      {/* Store details card */}
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 -mt-10 relative z-10">
+        <div className="bg-white rounded-3xl shadow-[0_4px_24px_rgba(0,0,0,0.08)] p-4 sm:p-5">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-gray-100 flex-shrink-0 overflow-hidden -mt-10 shadow-md" style={{ background: d.profileUrl ? undefined : fallbackColor }}>
+              {d.profileUrl ? <img src={d.profileUrl} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Leaf className="w-8 h-8 text-white/80" /></div>}
             </div>
-            <div className="flex-1 min-w-0 pb-0.5">
-              <h1 className="text-lg sm:text-2xl md:text-3xl font-black text-white leading-tight drop-shadow-lg truncate" style={{ fontFamily: "'Outfit', sans-serif" }}>{d.name}</h1>
-              {d.tagline && <p className="text-xs sm:text-sm text-white/70 italic mt-0.5 truncate">{d.tagline}</p>}
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 mt-1.5 sm:mt-2 text-xs sm:text-sm">
-                <span className="flex items-center gap-0.5 sm:gap-1 text-amber-300 font-semibold"><Star className="w-3 sm:w-4 h-3 sm:h-4 fill-current" />{d.rating}</span>
-                <span className="flex items-center gap-0.5 sm:gap-1 text-white/70"><Clock className="w-3 sm:w-4 h-3 sm:h-4" />{d.deliveryTime}</span>
-                <span className="hidden sm:flex items-center gap-1 text-white/70"><MapPin className="w-4 h-4" />{d.city}</span>
-                <span className="flex items-center gap-0.5 sm:gap-1 text-white/70"><Truck className="w-3 sm:w-4 h-3 sm:h-4" />{formatZAR(d.deliveryFee)}</span>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight leading-tight truncate">{d.name}</h1>
+                {d.openNow && <span className="flex-shrink-0 flex items-center gap-1 bg-green-50 text-green-700 text-xs font-bold px-2 py-1 rounded-full"><span className="w-1.5 h-1.5 rounded-full bg-green-500" />Open</span>}
               </div>
+              {d.tagline && <p className="text-sm text-gray-500 mt-0.5 truncate">{d.tagline}</p>}
             </div>
           </div>
-          <div className="mt-3 sm:mt-0 sm:absolute sm:top-auto sm:right-4 sm:bottom-8">
-            <button onClick={() => setShowAbout(!showAbout)} className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-white/20 backdrop-blur-sm border border-white/30 text-xs sm:text-sm font-semibold text-white hover:bg-white/30 flex items-center gap-1 sm:gap-1.5"><Eye className="w-3.5 sm:w-4 h-3.5 sm:h-4" /> About</button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-4 text-sm text-gray-700">
+            <span className="flex items-center gap-1 font-semibold text-gray-900"><Star className="w-4 h-4 fill-amber-400 text-amber-400" />{d.rating}</span>
+            {d.deliveryTime && <span className="flex items-center gap-1"><Clock className="w-4 h-4 text-gray-400" />{d.deliveryTime}</span>}
+            <span className="flex items-center gap-1"><Truck className="w-4 h-4 text-gray-400" />{formatZAR(d.deliveryFee)} delivery</span>
+            {d.city && <span className="flex items-center gap-1"><MapPin className="w-4 h-4 text-gray-400" />{d.city}</span>}
           </div>
+          <button onClick={() => setShowAbout(!showAbout)} className="tap mt-4 h-10 px-4 rounded-full bg-gray-100 hover:bg-gray-200 text-sm font-semibold text-gray-900 flex items-center gap-1.5"><Eye className="w-4 h-4" />{showAbout ? "Hide store info" : "Store info"}</button>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-3 sm:px-4 pt-3 sm:pt-4">
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 pt-4">
         {showAbout && (
           <div className="bg-white rounded-xl sm:rounded-2xl border border-gray-100 p-4 sm:p-5 mb-4 sm:mb-5 shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
@@ -97,11 +102,12 @@ export default function DispensaryPage() {
 
         {/* Search + categories stay pinned under the header while scrolling the menu */}
         <div className="sticky z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 pt-2 pb-3 mb-3 bg-gray-50/95 backdrop-blur" style={{ top: "calc(3.5rem + env(safe-area-inset-top, 0px))" }}>
-          <div className="relative mb-2"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${d.name}`} className="w-full pl-10 pr-4 h-11 rounded-full border-0 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-sm focus:ring-2 focus:ring-green-600 outline-none" /></div>
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide">{cats.map(c => <button key={c} onClick={() => setCat(c)} className={`tap h-9 px-4 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${cat === c ? "bg-gray-900 text-white" : "bg-white text-gray-700 border border-gray-200"}`}>{c === "ALL" ? "All" : CATEGORY_LABELS[c] || c}</button>)}</div>
+          <div className="relative mb-2"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${d.name}`} className="w-full pl-10 pr-4 h-12 rounded-full border-0 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-[15px] focus:ring-2 focus:ring-green-600 outline-none" /></div>
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide">{cats.map(c => <button key={c} onClick={() => setCat(c)} className={`tap h-10 px-4 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${cat === c ? "bg-gray-900 text-white" : "bg-white text-gray-700 border border-gray-200"}`}>{c === "ALL" ? "All" : CATEGORY_LABELS[c] || c}</button>)}</div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pb-8 sm:pb-12">{filtered.map(p => <ProductCard key={p.id} p={p} onAdd={addToCart} onClick={() => nav(`/product/${d.slug}/${p.id}`)} />)}</div>
+        <h2 className="text-lg font-extrabold text-gray-900 tracking-tight mb-2">{cat === "ALL" ? "Menu" : CATEGORY_LABELS[cat] || cat}</h2>
+        {filtered.length > 0 && <div className="bg-white rounded-3xl border border-gray-100 divide-y divide-gray-100 overflow-hidden mb-8 sm:mb-12 md:grid md:grid-cols-2 md:divide-y-0">{filtered.map(p => <ProductCard key={p.id} p={p} onAdd={addToCart} onClick={() => nav(`/product/${d.slug}/${p.id}`)} />)}</div>}
         {filtered.length === 0 && <p className="text-center text-gray-400 py-10 text-sm">No products found</p>}
 
         {reviews.length > 0 && (() => {
@@ -109,7 +115,7 @@ export default function DispensaryPage() {
           return (
             <div className="mt-4 mb-10">
               <div className="flex items-center gap-3 mb-3">
-                <h2 className="font-black text-base" style={{ fontFamily: "'Outfit', sans-serif" }}>Customer Reviews</h2>
+                <h2 className="font-black text-base" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Customer Reviews</h2>
                 <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full text-sm font-bold text-amber-700"><Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />{avg.toFixed(1)} <span className="text-[11px] font-normal text-amber-600">({reviews.length})</span></span>
               </div>
               <div className="space-y-3">

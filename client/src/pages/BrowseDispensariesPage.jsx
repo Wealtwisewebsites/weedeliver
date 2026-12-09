@@ -37,7 +37,7 @@ export default function BrowseDispensariesPage() {
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-4 py-5 sm:py-8">
       <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mb-1" style={{ fontFamily: "'Outfit', sans-serif" }}>Find Your Dispensary</h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mb-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Find Your Dispensary</h1>
         <p className="text-gray-500 text-sm">{allDisps.length > 0 ? `Browse ${allDisps.length} licensed cannabis store${allDisps.length !== 1 ? "s" : ""} across South Africa` : "Licensed cannabis stores across South Africa"}</p>
       </div>
 
@@ -90,7 +90,7 @@ export default function BrowseDispensariesPage() {
       {!loading && filtered.length === 0 && allDisps.length === 0 && (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-16 px-6 text-center">
           <div className="w-14 h-14 rounded-full bg-green-50 text-green-600 flex items-center justify-center mx-auto mb-4"><Store className="w-7 h-7" /></div>
-          <p className="font-black text-gray-900 text-lg" style={{ fontFamily: "'Outfit', sans-serif" }}>Dispensaries launching soon</p>
+          <p className="font-black text-gray-900 text-lg" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Dispensaries launching soon</p>
           <p className="text-sm text-gray-500 mt-2 max-w-md mx-auto">We're onboarding verified dispensaries right now. Check back shortly — or sign up to be notified the moment they go live.</p>
           <button onClick={() => nav("/login")} className="mt-5 px-6 py-2.5 rounded-full bg-green-700 text-white text-sm font-bold hover:bg-green-800 transition-all">Create an account</button>
         </div>
@@ -126,7 +126,7 @@ export default function BrowseDispensariesPage() {
                     }
                   </div>
                   <div className="min-w-0">
-                    <p className="font-black text-white text-sm leading-tight truncate drop-shadow" style={{ fontFamily: "'Outfit', sans-serif" }}>{d.name}</p>
+                    <p className="font-black text-white text-sm leading-tight truncate drop-shadow" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{d.name}</p>
                     <p className="text-white/80 text-xs truncate">{d.city}, {d.province}</p>
                   </div>
                 </div>

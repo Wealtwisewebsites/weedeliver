@@ -65,12 +65,12 @@ export default function ProductDetailPage() {
 
         <div className="p-5 md:p-6 flex flex-col">
           <div className="flex flex-wrap gap-2 mb-2">
-            {p.strainType && <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${sc[p.strainType]}`}>{p.strainType}</span>}
-            <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{CATEGORY_LABELS[p.category]}</span>
-            {inStock && p.stock != null && p.stock <= 5 && <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">Only {p.stock} left</span>}
+            {p.strainType && <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${sc[p.strainType]}`}>{p.strainType}</span>}
+            <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{CATEGORY_LABELS[p.category]}</span>
+            {inStock && p.stock != null && p.stock <= 5 && <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">Only {p.stock} left</span>}
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-black mb-1" style={{ fontFamily: "'Outfit', sans-serif" }}>{p.name}</h1>
+          <h1 className="text-xl sm:text-2xl font-black mb-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{p.name}</h1>
           <p className="text-2xl font-bold text-green-700 mb-1">{formatZAR(p.price)} <span className="text-sm font-normal text-gray-400">{p.unit}</span></p>
           {inCart && <p className="text-xs text-green-600 font-semibold mb-2">{inCart.quantity} already in cart</p>}
           <p className="text-gray-600 text-sm mb-4 flex-1">{p.description}</p>
@@ -96,11 +96,11 @@ export default function ProductDetailPage() {
 
           <div className="flex gap-2 mt-auto">
             <div className="flex items-center border rounded-full overflow-hidden bg-gray-50">
-              <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-9 h-10 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors"><Minus className="w-3.5 h-3.5" /></button>
+              <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-11 h-14 flex items-center justify-center text-gray-700 hover:bg-gray-100 transition-colors"><Minus className="w-3.5 h-3.5" /></button>
               <span className="w-8 text-center font-bold text-sm">{qty}</span>
-              <button onClick={() => setQty(q => q + 1)} className="w-9 h-10 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors"><Plus className="w-3.5 h-3.5" /></button>
+              <button onClick={() => setQty(q => q + 1)} className="w-11 h-14 flex items-center justify-center text-gray-700 hover:bg-gray-100 transition-colors"><Plus className="w-3.5 h-3.5" /></button>
             </div>
-            <button onClick={handleAddToCart} disabled={!inStock} className={`flex-1 py-2.5 rounded-full text-white font-bold shadow text-sm transition-all ${inStock ? "hover:shadow-lg active:scale-[0.98]" : "opacity-50 cursor-not-allowed"}`} style={{ background: inStock ? "linear-gradient(135deg, #1A7A2E, #2d9a4a)" : undefined, backgroundColor: inStock ? undefined : "#9ca3af" }}>
+            <button onClick={handleAddToCart} disabled={!inStock} className={`btn-primary flex-1 h-14 text-[15px] ${inStock ? "" : "cursor-not-allowed"}`}>
               {inStock ? (inCart ? `Add ${qty} more · ${formatZAR(p.price * qty)}` : `Add to Cart · ${formatZAR(p.price * qty)}`) : "Out of Stock"}
             </button>
           </div>
@@ -109,7 +109,7 @@ export default function ProductDetailPage() {
 
       {otherProducts.length > 0 && (
         <div className="mt-6">
-          <h2 className="text-base font-black mb-3" style={{ fontFamily: "'Outfit', sans-serif" }}>Also from {d.name}</h2>
+          <h2 className="text-base font-black mb-3" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Also from {d.name}</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {otherProducts.map(op => (
               <button key={op.id} onClick={() => nav(`/product/${d.slug}/${op.id}`)} className="bg-white rounded-xl border p-3 text-left hover:shadow-md transition-shadow group">
@@ -118,7 +118,7 @@ export default function ProductDetailPage() {
                 </div>
                 <p className="text-xs font-bold truncate">{op.name}</p>
                 <p className="text-xs text-green-700 font-bold">{formatZAR(op.price)}</p>
-                {op.strainType && <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full mt-1 inline-block ${sc[op.strainType] || "bg-gray-100 text-gray-600"}`}>{op.strainType}</span>}
+                {op.strainType && <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full mt-1 inline-block ${sc[op.strainType] || "bg-gray-100 text-gray-600"}`}>{op.strainType}</span>}
               </button>
             ))}
           </div>

@@ -167,7 +167,7 @@ export default function DispensaryProductsTab({ myIds, dispensaryId }) {
             <div className="sticky top-0 bg-white border-b px-5 py-4 flex items-center justify-between z-10">
               <div className="flex items-center gap-2">
                 <span className="text-xl">{editId ? "✏️" : "🌿"}</span>
-                <h2 className="font-black text-base" style={{ fontFamily: "'Outfit', sans-serif" }}>{editId ? "Edit Product" : "Add New Product"}</h2>
+                <h2 className="font-black text-base" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{editId ? "Edit Product" : "Add New Product"}</h2>
               </div>
               <button onClick={() => setShowForm(false)} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200">✕</button>
             </div>

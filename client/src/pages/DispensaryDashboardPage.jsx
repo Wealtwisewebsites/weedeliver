@@ -175,7 +175,7 @@ export default function DispensaryDashboardPage() {
     return (
       <div className="max-w-md mx-auto px-4 py-12 text-center">
         <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4"><AlertCircle className="w-7 h-7 text-amber-600" /></div>
-        <h1 className="text-xl font-black mb-2" style={{ fontFamily: "'Outfit', sans-serif" }}>Couldn't load your store</h1>
+        <h1 className="text-xl font-black mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Couldn't load your store</h1>
         <p className="text-gray-500 text-sm mb-5">{loadError}</p>
         <p className="text-[11px] text-gray-400 mb-5">Your store and its data are safe — this is only a loading problem.</p>
         <button onClick={load} className="px-6 py-2.5 rounded-full bg-green-700 text-white text-sm font-bold hover:bg-green-800 transition-all">Try again</button>
@@ -188,7 +188,7 @@ export default function DispensaryDashboardPage() {
       <div className="max-w-lg mx-auto px-3 sm:px-4 py-8">
         <div className="text-center mb-6">
           <div className="w-16 h-16 rounded-2xl bg-green-100 flex items-center justify-center mx-auto mb-3"><Store className="w-8 h-8 text-green-600" /></div>
-          <h1 className="text-xl font-black" style={{ fontFamily: "'Outfit', sans-serif" }}>Create Your Dispensary</h1>
+          <h1 className="text-xl font-black" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Create Your Dispensary</h1>
           <p className="text-gray-500 text-sm mt-1">Set up your store to start receiving orders on WeeDeliver</p>
         </div>
         <div className="bg-white rounded-2xl border shadow-sm p-5 space-y-3">
@@ -218,7 +218,7 @@ export default function DispensaryDashboardPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-5">
-      <h1 className="text-lg sm:text-xl font-black mb-1" style={{ fontFamily: "'Outfit', sans-serif" }}>Dispensary Dashboard</h1>
+      <h1 className="text-lg sm:text-xl font-black mb-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Dispensary Dashboard</h1>
       <p className="text-gray-500 text-xs mb-4">Manage orders & products</p>
       {myDisps[0] && !myDisps[0].isApproved && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex items-start gap-2">
@@ -281,7 +281,7 @@ export default function DispensaryDashboardPage() {
                     {editDisp.logoUrl ? <img src={editDisp.logoUrl} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Leaf className="w-7 h-7 text-white/70" /></div>}
                   </div>
                   <div className="pb-0.5">
-                    <p className="font-black text-base text-white drop-shadow-md" style={{ fontFamily: "'Outfit', sans-serif" }}>{editDisp.name}</p>
+                    <p className="font-black text-base text-white drop-shadow-md" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{editDisp.name}</p>
                     {editDisp.tagline && <p className="text-[11px] text-white/70 italic">{editDisp.tagline}</p>}
                   </div>
                 </div>

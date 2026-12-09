@@ -5,7 +5,7 @@ const SplitD = ({ leftColor = "#15803d", rightColor = "#111827" }) => (
 );
 
 export const BrandName = ({ size = "text-xl", greenClass = "text-green-700", blackClass = "text-gray-900", greenHex = "#15803d", blackHex = "#111827" }) => (
-  <span className={`${size} font-black tracking-tight`} style={{ fontFamily: "'Outfit', sans-serif" }}>
+  <span className={`${size} font-black tracking-tight`} style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
     <span className={greenClass}>WEE</span><SplitD leftColor={greenHex} rightColor={blackHex} /><span className={blackClass}>eliver</span>
   </span>
 );

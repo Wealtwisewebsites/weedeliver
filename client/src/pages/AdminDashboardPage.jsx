@@ -102,7 +102,7 @@ export default function AdminDashboardPage() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: "linear-gradient(135deg, #1A7A2E, #2d9a4a)" }}><Shield className="w-4 h-4 text-white" /></div>
-          <div><h1 className="text-xl font-black" style={{ fontFamily: "'Outfit', sans-serif" }}>Admin Dashboard</h1><p className="text-[11px] text-gray-400">Full platform visibility</p></div>
+          <div><h1 className="text-xl font-black" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Admin Dashboard</h1><p className="text-[11px] text-gray-400">Full platform visibility</p></div>
         </div>
         <button onClick={load} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 text-xs font-semibold hover:bg-gray-200"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</button>
       </div>
@@ -545,7 +545,7 @@ export default function AdminDashboardPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setSelectedDisp(null)}>
           <div className="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="px-5 pt-5 pb-3 border-b flex items-center justify-between sticky top-0 bg-white rounded-t-3xl z-10">
-              <h2 className="font-black text-base" style={{ fontFamily: "'Outfit', sans-serif" }}>{selectedDisp.name}</h2>
+              <h2 className="font-black text-base" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{selectedDisp.name}</h2>
               <button onClick={() => setSelectedDisp(null)} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
             </div>
             <div className="p-5 space-y-4">
@@ -627,7 +627,7 @@ export default function AdminDashboardPage() {
               <div className="sticky top-0 bg-white border-b px-5 py-4 flex items-center justify-between z-10">
                 <div className="flex items-center gap-3 min-w-0">
                   {a.profilePhoto ? <img src={a.profilePhoto} alt="" className="w-10 h-10 rounded-full object-cover" /> : <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center"><Truck className="w-5 h-5 text-blue-600" /></div>}
-                  <div className="min-w-0"><h2 className="font-black text-base truncate" style={{ fontFamily: "'Outfit', sans-serif" }}>{selectedDriver.firstName} {selectedDriver.lastName}</h2><p className="text-[11px] text-gray-400 truncate">{selectedDriver.email}</p></div>
+                  <div className="min-w-0"><h2 className="font-black text-base truncate" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{selectedDriver.firstName} {selectedDriver.lastName}</h2><p className="text-[11px] text-gray-400 truncate">{selectedDriver.email}</p></div>
                 </div>
                 <span className={`px-2 py-1 rounded-full text-[10px] font-bold flex-shrink-0 ${sStyle}`}>{selectedDriver.status}</span>
               </div>

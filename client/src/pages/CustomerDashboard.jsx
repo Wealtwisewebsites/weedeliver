@@ -25,7 +25,7 @@ export default function CustomerDashboard() {
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-5">
-      <h1 className="text-lg sm:text-xl font-black mb-3 sm:mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>Hi, {currentUser?.firstName}!</h1>
+      <h1 className="text-lg sm:text-xl font-black mb-3 sm:mb-4" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Hi, {currentUser?.firstName}!</h1>
       <div className="flex gap-1 mb-4 bg-gray-100 p-1 rounded-xl">{[{ id: "orders", l: "Orders", ic: Package }, { id: "updates", l: "Updates", ic: Bell }].map(t => <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold flex-1 justify-center ${tab === t.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"}`}><t.ic className="w-4 h-4" />{t.l}</button>)}</div>
       {tab === "orders" && <div className="space-y-2">
         {myOrders.length === 0 && <div className="text-center py-10"><Package className="w-12 h-12 text-gray-300 mx-auto mb-3" /><p className="text-gray-500 mb-3 text-sm">No orders yet</p><button onClick={() => nav("/")} className="px-5 py-2 rounded-full bg-green-600 text-white font-semibold text-sm">Browse Dispensaries</button></div>}

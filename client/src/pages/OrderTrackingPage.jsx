@@ -51,7 +51,7 @@ export default function OrderTrackingPage() {
   return (
     <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
       <button onClick={() => nav("/dashboard/customer")} className="flex items-center gap-1 text-gray-500 text-xs sm:text-sm mb-2 sm:mb-3"><ArrowLeft className="w-4 h-4" /> Dashboard</button>
-      <div className="flex items-center justify-between mb-2 sm:mb-3"><h1 className="text-lg sm:text-xl font-black" style={{ fontFamily: "'Outfit', sans-serif" }}>#{order.id.slice(0,8).toUpperCase()}</h1><StatusBadge status={order.status} /></div>
+      <div className="flex items-center justify-between mb-2 sm:mb-3"><h1 className="text-lg sm:text-xl font-black" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>#{order.id.slice(0,8).toUpperCase()}</h1><StatusBadge status={order.status} /></div>
       <div className="h-28 sm:h-36 rounded-xl sm:rounded-2xl bg-gradient-to-br from-green-50 to-emerald-50 flex items-center justify-center border border-green-200 mb-3 relative">
         {order.status === "IN_TRANSIT" ? <Truck className="w-10 h-10 text-green-600 animate-bounce" /> : order.status === "DELIVERED" ? <CheckCircle className="w-10 h-10 text-green-600" /> : <Navigation className="w-8 h-8 text-green-600" />}
       </div>

@@ -33,7 +33,7 @@ export default function CartPage() {
   const deliveryFee = Number(cartDispensary?.deliveryFee || 0);
   return (
     <div className="max-w-2xl mx-auto px-3 sm:px-4 py-5">
-      <h1 className="text-2xl font-bold text-gray-900 mb-1" style={{ fontFamily: "'Outfit', sans-serif" }}>Your cart</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Your cart</h1>
       {cartDispensary && <p className="text-sm text-gray-500 mb-4 flex items-center gap-1.5"><Store className="w-4 h-4" />From {cartDispensary.name}</p>}
 
       <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 mb-4">{cart.map(item => (

@@ -100,7 +100,7 @@ export default function CheckoutPage() {
   return (
     <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
       <button onClick={() => nav("/cart")} className="tap flex items-center gap-1 text-gray-600 text-sm font-medium mb-2"><ArrowLeft className="w-4 h-4" /> Cart</button>
-      <h1 className="text-2xl font-bold text-gray-900 mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>Checkout</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-4" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Checkout</h1>
       <div className="space-y-4">
         <div className="bg-white rounded-2xl p-4 border border-gray-100">
           <h3 className="font-bold text-sm mb-3">How would you like to get your order?</h3>
