@@ -114,9 +114,9 @@ export default function BrowseDispensariesPage() {
                   : <div className="absolute inset-0 flex items-center justify-center opacity-20"><Leaf className="w-24 h-24 text-white" /></div>
                 }
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-                <div className={`absolute top-2.5 right-2.5 flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${d.isOpen ? "bg-green-500 text-white" : "bg-gray-800/80 text-gray-300"}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${d.isOpen ? "bg-white animate-pulse" : "bg-gray-500"}`} />
-                  {d.isOpen ? "OPEN" : "CLOSED"}
+                <div className={`absolute top-2.5 right-2.5 flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold shadow-sm ${d.isOpen ? "bg-white/95 text-green-700" : "bg-gray-900/80 text-gray-200"}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${d.isOpen ? "bg-green-500" : "bg-gray-500"}`} />
+                  {d.isOpen ? "Open" : "Closed"}
                 </div>
                 <div className="absolute bottom-0 left-0 right-0 px-3 pb-3 flex items-end gap-2.5">
                   <div className="w-11 h-11 rounded-xl border-2 border-white shadow bg-white overflow-hidden flex-shrink-0">
@@ -127,19 +127,19 @@ export default function BrowseDispensariesPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="font-black text-white text-sm leading-tight truncate drop-shadow" style={{ fontFamily: "'Outfit', sans-serif" }}>{d.name}</p>
-                    <p className="text-white/70 text-[10px] truncate">{d.city}, {d.province}</p>
+                    <p className="text-white/80 text-xs truncate">{d.city}, {d.province}</p>
                   </div>
                 </div>
               </div>
               <div className="p-3.5">
                 {d.tagline && <p className="text-xs text-gray-500 italic mb-2 truncate">"{d.tagline}"</p>}
-                <div className="flex items-center justify-between text-[11px] text-gray-500 mb-2">
+                <div className="flex items-center justify-between text-xs text-gray-500 mb-2">
                   <span className="flex items-center gap-1"><Star className="w-3 h-3 text-amber-400 fill-amber-400" /><span className="font-bold text-gray-700">{Number(d.rating || 0).toFixed(1)}</span> ({d.reviewCount || 0})</span>
                   <span className="flex items-center gap-1"><Truck className="w-3 h-3" /> {Number(d.deliveryFee) === 0 ? <span className="text-green-600 font-semibold">Free delivery</span> : `R${Number(d.deliveryFee).toFixed(0)}`}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-gray-400">{d._count?.products ?? 0} products · Min R{Number(d.minimumOrder || 0).toFixed(0)}</span>
-                  {d.membershipType !== "FREE" && <span className="text-[9px] font-bold px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full">MEMBERS</span>}
+                  <span className="text-xs text-gray-500">{d._count?.products ?? 0} products · Min R{Number(d.minimumOrder || 0).toFixed(0)}</span>
+                  {d.membershipType !== "FREE" && <span className="text-[11px] font-bold px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full">MEMBERS</span>}
                 </div>
               </div>
             </button>

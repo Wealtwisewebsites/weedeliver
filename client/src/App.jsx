@@ -12,6 +12,7 @@ import MobileMenu from "./components/MobileMenu";
 import ActivityLogPanel from "./components/ActivityLogPanel";
 import ProtectedRoute from "./components/ProtectedRoute";
 import InstallPrompt from "./components/InstallPrompt";
+import CartBar from "./components/CartBar";
 
 const HomePage = lazy(() => import("./pages/HomePage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -85,6 +86,7 @@ function AppShell() {
         </Suspense>
       </main>
       {showLog && <ActivityLogPanel />}
+      <CartBar />
       <MobileMenu />
       <InstallPrompt />
     </div>

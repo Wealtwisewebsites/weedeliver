@@ -66,14 +66,28 @@ button {
   background: #9ca3af;
 }
 
-/* Page transitions */
+/* Shared app controls: one primary button style and a press effect, like a native app */
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-green-700 font-bold text-white shadow-sm transition-all duration-150 hover:bg-green-800 active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100;
+  }
+  .tap {
+    @apply transition-transform duration-150 active:scale-[0.97];
+  }
+}
+
+/* Page transitions — short and subtle so screens never look washed out while loading */
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
 main > * {
-  animation: fadeUp 0.2s ease-out;
+  animation: fadeUp 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main > * { animation: none; }
 }
 
 @keyframes slideIn {

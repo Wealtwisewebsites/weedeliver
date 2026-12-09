@@ -44,8 +44,8 @@ export default function DispensaryPage() {
       <div className="relative overflow-hidden" style={{ background: d.bannerUrl ? undefined : fallbackColor }}>
         {d.bannerUrl ? <img src={d.bannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <div className="absolute inset-0 opacity-15"><LeafIcon className="absolute text-white w-20 h-20 top-4 right-8 rotate-12" /><LeafIcon className="absolute text-white w-14 h-14 bottom-6 left-12 -rotate-30" /><LeafIcon className="absolute text-white w-10 h-10 top-8 left-1/3 rotate-45" /></div>}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/10" />
-        <button onClick={() => nav("/")} className="absolute top-3 left-3 flex items-center gap-1 bg-black/30 backdrop-blur-sm text-white text-sm px-3 py-1.5 rounded-full hover:bg-black/50 transition-colors z-10"><ArrowLeft className="w-4 h-4" /> Back</button>
-        {d.openNow && <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-green-500 text-white text-xs font-bold px-3 py-1.5 rounded-full z-10"><div className="w-2 h-2 rounded-full bg-white animate-pulse" />Open Now</div>}
+        <button onClick={() => nav("/")} aria-label="Back" className="tap absolute top-3 left-3 w-10 h-10 flex items-center justify-center bg-white text-gray-900 rounded-full shadow-md z-10"><ArrowLeft className="w-5 h-5" /></button>
+        {d.openNow && <div className="absolute top-4 right-3 flex items-center gap-1.5 bg-white/95 text-green-700 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm z-10"><span className="w-2 h-2 rounded-full bg-green-500" />Open now</div>}
         <div className="relative z-10 max-w-4xl mx-auto px-3 sm:px-4 pt-16 sm:pt-24 pb-5 sm:pb-8 md:pt-36 md:pb-10">
           <div className="flex items-end gap-3 sm:gap-4">
             <div className="w-18 h-18 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-xl sm:rounded-2xl shadow-xl border-3 sm:border-4 border-white flex-shrink-0 overflow-hidden" style={{ width: "72px", height: "72px", background: d.profileUrl ? undefined : "rgba(255,255,255,0.15)" }}>
@@ -93,12 +93,15 @@ export default function DispensaryPage() {
           </div>
         )}
 
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] text-amber-800 mb-4 flex items-start gap-2"><Shield className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />Products are for adults 18+ only.</div>
+        <p className="text-xs text-gray-500 mb-3 flex items-center gap-1.5"><Shield className="w-3.5 h-3.5 flex-shrink-0" />Products are for adults 18+ only.</p>
 
-        <div className="relative mb-2 sm:mb-3"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${d.name}...`} className="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 py-2 sm:py-2.5 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-green-500 outline-none bg-white" /></div>
-        <div className="flex gap-1 sm:gap-1.5 overflow-x-auto pb-2 mb-3 sm:mb-5 scrollbar-hide">{cats.map(c => <button key={c} onClick={() => setCat(c)} className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all ${cat === c ? "bg-green-600 text-white" : "bg-gray-100 text-gray-600"}`}>{c === "ALL" ? "All" : CATEGORY_LABELS[c] || c}</button>)}</div>
+        {/* Search + categories stay pinned under the header while scrolling the menu */}
+        <div className="sticky z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 pt-2 pb-3 mb-3 bg-gray-50/95 backdrop-blur" style={{ top: "calc(3.5rem + env(safe-area-inset-top, 0px))" }}>
+          <div className="relative mb-2"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${d.name}`} className="w-full pl-10 pr-4 h-11 rounded-full border-0 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-sm focus:ring-2 focus:ring-green-600 outline-none" /></div>
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide">{cats.map(c => <button key={c} onClick={() => setCat(c)} className={`tap h-9 px-4 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${cat === c ? "bg-gray-900 text-white" : "bg-white text-gray-700 border border-gray-200"}`}>{c === "ALL" ? "All" : CATEGORY_LABELS[c] || c}</button>)}</div>
+        </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 pb-8 sm:pb-12">{filtered.map(p => <ProductCard key={p.id} p={p} onAdd={addToCart} onClick={() => nav(`/product/${d.slug}/${p.id}`)} />)}</div>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pb-8 sm:pb-12">{filtered.map(p => <ProductCard key={p.id} p={p} onAdd={addToCart} onClick={() => nav(`/product/${d.slug}/${p.id}`)} />)}</div>
         {filtered.length === 0 && <p className="text-center text-gray-400 py-10 text-sm">No products found</p>}
 
         {reviews.length > 0 && (() => {

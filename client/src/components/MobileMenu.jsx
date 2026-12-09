@@ -34,7 +34,7 @@ export default function MobileMenu() {
             {currentUser.role === "CUSTOMER" && <button onClick={() => go("/cart")} className="flex items-center gap-3 w-full p-3 rounded-xl text-sm font-medium hover:bg-gray-100"><ShoppingBag className="w-4 h-4 text-gray-400" />My Cart</button>}
             <button onClick={handleLogout} className="flex items-center gap-3 w-full p-3 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50"><LogOut className="w-4 h-4" />Sign Out</button>
           </> : (
-            <button onClick={() => go("/login")} className="flex items-center gap-3 w-full p-3 rounded-xl text-sm font-bold text-white mt-2" style={{ background: "linear-gradient(135deg, #1A7A2E, #2d9a4a)" }}><LogIn className="w-4 h-4" />Sign In / Register</button>
+            <button onClick={() => go("/login")} className="btn-primary w-full h-12 text-sm mt-2 rounded-xl"><LogIn className="w-4 h-4" />Sign In / Register</button>
           )}
         </div>
       </div>

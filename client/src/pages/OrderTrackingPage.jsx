@@ -76,8 +76,7 @@ export default function OrderTrackingPage() {
               setPaying(false);
             }}
             disabled={paying}
-            className={`w-full py-3 rounded-xl text-white font-bold text-sm shadow transition ${paying ? "opacity-60 cursor-wait" : "hover:shadow-lg"}`}
-            style={{ background: "linear-gradient(135deg, #1A7A2E, #2d9a4a)" }}
+            className={`btn-primary w-full h-12 text-sm rounded-xl ${paying ? "cursor-wait" : ""}`}
           >{paying ? "Opening secure checkout…" : "Pay now"}</button>
           {payError && <p className="text-[11px] text-red-600 mt-2">{payError}</p>}
         </div>

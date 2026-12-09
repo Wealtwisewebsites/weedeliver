@@ -99,40 +99,40 @@ export default function CheckoutPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
-      <button onClick={() => nav("/cart")} className="flex items-center gap-1 text-gray-500 text-xs sm:text-sm mb-2 sm:mb-3"><ArrowLeft className="w-4 h-4" /> Cart</button>
-      <h1 className="text-lg sm:text-xl font-black mb-3 sm:mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>Checkout</h1>
+      <button onClick={() => nav("/cart")} className="tap flex items-center gap-1 text-gray-600 text-sm font-medium mb-2"><ArrowLeft className="w-4 h-4" /> Cart</button>
+      <h1 className="text-2xl font-bold text-gray-900 mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>Checkout</h1>
       <div className="space-y-4">
-        <div className="bg-white rounded-xl p-4 border">
+        <div className="bg-white rounded-2xl p-4 border border-gray-100">
           <h3 className="font-bold text-sm mb-3">How would you like to get your order?</h3>
           <div className="grid grid-cols-2 gap-2 mb-3">
             {[{ v: "DELIVERY", l: "Delivery", ic: Truck, sub: Number(cartDispensary?.deliveryFee) ? formatZAR(cartDispensary.deliveryFee) : "Free" }, { v: "PICKUP", l: "Pickup", ic: Store, sub: "Free — collect yourself" }].map(o => (
               <button key={o.v} onClick={() => setFulfillment(o.v)} className={`p-3 rounded-xl border text-left transition-all ${fulfillment === o.v ? "border-green-500 bg-green-50 ring-1 ring-green-500" : "border-gray-200 hover:border-gray-300"}`}>
                 <o.ic className={`w-5 h-5 mb-1 ${fulfillment === o.v ? "text-green-600" : "text-gray-400"}`} />
                 <div className="text-sm font-bold">{o.l}</div>
-                <div className="text-[10px] text-gray-500">{o.sub}</div>
+                <div className="text-xs text-gray-500">{o.sub}</div>
               </button>
             ))}
           </div>
           {isPickup ? (
             <div className="bg-green-50 rounded-xl p-3 border border-green-100 flex items-start gap-2">
               <Store className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-              <p className="text-[11px] text-green-800">You'll collect this order from <b>{cartDispensary?.name || "the dispensary"}</b>{cartDispensary?.address ? ` — ${cartDispensary.address}` : ""}. No driver needed — we'll notify you when it's ready.</p>
+              <p className="text-xs text-green-800">You'll collect this order from <b>{cartDispensary?.name || "the dispensary"}</b>{cartDispensary?.address ? ` — ${cartDispensary.address}` : ""}. No driver needed — we'll notify you when it's ready.</p>
             </div>
           ) : (
             <div>
-              <label className="block text-[11px] font-medium text-gray-500 mb-1"><MapPin className="w-3.5 h-3.5 inline text-green-600 mr-0.5" />Delivery Address</label>
-              <input value={addr} onChange={e => setAddr(e.target.value)} placeholder="Street, suburb, city" className="w-full px-3 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-green-500 outline-none" />
+              <label className="block text-xs font-medium text-gray-600 mb-1.5"><MapPin className="w-3.5 h-3.5 inline text-green-600 mr-0.5" />Delivery Address</label>
+              <input value={addr} onChange={e => setAddr(e.target.value)} placeholder="Street, suburb, city" className="w-full px-3.5 h-12 rounded-xl border border-gray-200 text-sm focus:ring-2 focus:ring-green-600 outline-none" />
             </div>
           )}
         </div>
         {needsAge && (
           <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
             <h3 className="font-bold text-sm mb-1 text-amber-800">Age Verification (18+)</h3>
-            <p className="text-[11px] text-amber-700 mb-2">Cannabis is for adults only. Confirm your date of birth to place your first order.</p>
+            <p className="text-xs text-amber-700 mb-2">Cannabis is for adults only. Confirm your date of birth to place your first order.</p>
             <input type="date" value={dob} onChange={e => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} className="w-full px-3 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-green-500 outline-none bg-white" />
           </div>
         )}
-        <div className="bg-white rounded-xl p-4 border"><h3 className="font-bold text-sm mb-2"><CreditCard className="w-4 h-4 inline text-green-600 mr-1" />Payment Method</h3>
+        <div className="bg-white rounded-2xl p-4 border border-gray-100"><h3 className="font-bold text-sm mb-2"><CreditCard className="w-4 h-4 inline text-green-600 mr-1" />Payment Method</h3>
           {providers === null && <p className="text-xs text-gray-400 py-2">Loading payment options…</p>}
           {providers?.length === 0 && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">Online payment is unavailable right now. Please try again shortly.</p>
@@ -142,22 +142,22 @@ export default function CheckoutPage() {
             return (
               <button key={code} onClick={() => setPay(code)} className={`w-full p-3 rounded-xl border text-left flex items-center gap-3 mb-2 transition-all ${pay === code ? "border-green-500 bg-green-50 ring-1 ring-green-500 shadow-sm" : "border-gray-200 hover:border-gray-300"}`}>
                 <span className="text-lg">{m.icon}</span>
-                <div className="flex-1"><div className="text-sm font-semibold">{m.title}</div><div className="text-[10px] text-gray-400">{m.sub}</div></div>
+                <div className="flex-1"><div className="text-sm font-semibold">{m.title}</div><div className="text-xs text-gray-500">{m.sub}</div></div>
                 <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${pay === code ? "border-green-600" : "border-gray-300"}`}>{pay === code && <div className="w-2.5 h-2.5 rounded-full bg-green-600" />}</div>
               </button>
             );
           })}
         </div>
-        <div className="bg-white rounded-xl p-4 border"><h3 className="font-bold text-sm mb-2">Order Summary</h3>
+        <div className="bg-white rounded-2xl p-4 border border-gray-100"><h3 className="font-bold text-sm mb-2">Order Summary</h3>
           {cart.map(i => <div key={i.id} className="flex justify-between text-sm py-0.5"><span className="text-gray-600">{i.quantity}x {i.name}</span><span>{formatZAR(i.price * i.quantity)}</span></div>)}
           <hr className="my-2" /><div className="flex justify-between text-sm"><span className="text-gray-500">{isPickup ? "Pickup" : "Delivery"}</span><span>{isPickup ? "Free" : formatZAR(deliveryFee)}</span></div>
-          <div className="flex justify-between mt-1"><span className="font-bold">Total</span><span className="font-black text-green-700 text-lg">{formatZAR(totalAmount)}</span></div>
+          <div className="flex justify-between mt-1"><span className="font-bold">Total</span><span className="font-bold text-gray-900 text-lg">{formatZAR(totalAmount)}</span></div>
         </div>
         {paymentError && <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-center gap-2"><AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" /><span className="text-xs text-red-700">{paymentError}</span></div>}
-        <button onClick={handlePlaceOrder} disabled={processing || !pay} className={`w-full py-3.5 rounded-full text-white font-bold text-base shadow-lg transition-all ${processing ? "opacity-60 cursor-wait" : !pay ? "opacity-50 cursor-not-allowed" : "hover:shadow-xl active:scale-[0.98]"}`} style={{ background: "linear-gradient(135deg, #1A7A2E, #2d9a4a)" }}>
+        <button onClick={handlePlaceOrder} disabled={processing || !pay} className={`btn-primary w-full h-14 text-base ${processing ? "cursor-wait" : !pay ? "cursor-not-allowed" : ""}`}>
           {processing ? <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" />Processing...</span> : `Pay ${formatZAR(totalAmount)}`}
         </button>
-        <p className="text-center text-[10px] text-gray-400">Secure payment powered by {PAYMENT_OPTIONS[pay]?.label || "our payment partner"}</p>
+        <p className="text-center text-xs text-gray-400">Secure payment powered by {PAYMENT_OPTIONS[pay]?.label || "our payment partner"}</p>
       </div>
     </div>
   );
